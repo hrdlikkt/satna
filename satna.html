@@ -1,0 +1,2844 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DÁRKOVÝ DOOM: Severní dílna — Velký katalog (Bullet Hell)</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #080b12;
+    color: #fff6df;
+    font-family: "Courier New", "Lucida Console", monospace;
+  }
+
+  #app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #080b12;
+  }
+
+  /* Horní tenká lišta */
+  #topBar {
+    flex: 0 0 34px;
+    height: 34px;
+    width: 100%;
+    background: linear-gradient(180deg, #2d180d 0%, #170c07 100%);
+    border-bottom: 2px solid #c9963e;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    z-index: 15;
+    gap: 8px;
+  }
+  .topLeft, .topRight {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .topTitle {
+    font-size: 12px;
+    font-weight: 900;
+    color: #ffe285;
+    letter-spacing: 0.6px;
+    text-shadow: 1px 1px 0 #000;
+    white-space: nowrap;
+  }
+  .topBadge {
+    font-size: 10px;
+    font-weight: bold;
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid #d9a74c;
+    background: rgba(12, 7, 4, 0.78);
+    color: #f8e5b2;
+    white-space: nowrap;
+  }
+  .topBtn {
+    background: #422414;
+    border: 1px solid #d9a74c;
+    border-radius: 4px;
+    color: #ffefc2;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 3px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .topBtn:hover { background: #63371e; border-color: #fde047; }
+  .topBtn.accent { background: #1d4ed8; border-color: #93c5fd; }
+  .topBtn.accent:hover { background: #2563eb; }
+
+  /* 3D Herní výřez */
+  #viewportWrap {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 180px;
+    overflow: hidden;
+    background: #080b12;
+  }
+  #gameCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    cursor: crosshair;
+  }
+
+  /* Okrajové efekty */
+  #hitFlash, #grazeFlash, #goldFlash {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 6;
+    transition: opacity 0.14s ease-out;
+  }
+  #hitFlash {
+    box-shadow: inset 0 0 90px 28px rgba(217, 70, 239, 0.78), inset 0 0 40px 10px rgba(34, 211, 238, 0.62);
+  }
+  #grazeFlash {
+    box-shadow: inset 0 0 48px 10px rgba(250, 204, 21, 0.62);
+  }
+  #goldFlash {
+    box-shadow: inset 0 0 75px 18px rgba(253, 224, 71, 0.85);
+  }
+
+  /* Zaměřovač */
+  #crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 5;
+  }
+  #crosshair::before, #crosshair::after {
+    content: "";
+    position: absolute;
+    background: rgba(255, 248, 204, 0.92);
+    box-shadow: 0 0 3px #000;
+  }
+  #crosshair::before { left: 10px; top: 2px; width: 2px; height: 18px; }
+  #crosshair::after  { top: 10px; left: 2px; width: 18px; height: 2px; }
+
+  /* Toast oznámení */
+  #toast {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 10;
+    pointer-events: none;
+    background: rgba(18, 48, 28, 0.94);
+    border: 2px solid #ffd95e;
+    border-radius: 6px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: bold;
+    color: #fff6cf;
+    text-shadow: 1px 1px 0 #000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.65);
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+  #toast.warn { background: rgba(98, 18, 92, 0.95); border-color: #67e8f9; }
+  #toast.gold { background: rgba(120, 72, 12, 0.96); border-color: #fde047; color: #fef9c3; }
+  #toast.show { opacity: 1; transform: translateY(0); }
+
+  /* Zvětšená minimapa na střed-vpravo při stisku M */
+  #bigMapWrap {
+    display: none;
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 12;
+    background: rgba(12, 8, 6, 0.92);
+    border: 3px solid #e0b254;
+    border-radius: 8px;
+    padding: 6px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+  }
+  #bigMapWrap.show { display: block; }
+  #bigMapCanvas { display: block; image-rendering: pixelated; }
+
+  /* Dotykové ovládání */
+  #touchControls {
+    display: none;
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 9;
+  }
+  @media (pointer: coarse), (max-width: 720px) {
+    #touchControls { display: flex; }
+  }
+  .touchPad {
+    display: grid;
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(2, 40px);
+    gap: 4px;
+    pointer-events: auto;
+  }
+  .touchRight {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    pointer-events: auto;
+  }
+  .tBtn {
+    width: 40px; height: 40px;
+    border-radius: 7px;
+    background: rgba(30, 16, 10, 0.82);
+    border: 2px solid #d9a74c;
+    color: #ffecad;
+    font-size: 15px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .tBtn.dash {
+    width: 68px; height: 34px; border-radius: 8px;
+    background: rgba(8, 145, 178, 0.88); border-color: #67e8f9; font-size: 11px;
+  }
+  .tBtn.throw {
+    width: 68px; height: 68px; border-radius: 50%;
+    background: rgba(196, 36, 36, 0.88); border: 3px solid #ffd95e;
+    font-size: 10px; line-height: 1.1; text-align: center;
+  }
+
+  /* Spodní DOOM-style HUD lišta */
+  #hudBar {
+    flex: 0 0 98px;
+    height: 98px;
+    width: 100%;
+    background:
+      repeating-linear-gradient(90deg, #3a2011 0px, #3a2011 26px, #2c170b 26px, #2c170b 52px),
+      linear-gradient(180deg, #4e2a17 0%, #1f1008 100%);
+    border-top: 3px solid #dfa94a;
+    box-shadow: inset 0 2px 0 #824f2c, inset 0 -3px 0 #140904;
+    display: grid;
+    grid-template-columns: 1.15fr 76px 1.65fr 92px;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    z-index: 14;
+  }
+
+  .hudPanel {
+    height: 84px;
+    background: linear-gradient(180deg, #160c07 0%, #24140b 100%);
+    border: 2px inset #b88432;
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 4px 7px;
+    box-shadow: inset 0 0 12px rgba(0,0,0,0.68);
+    overflow: hidden;
+  }
+
+  .hudRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .hudStat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 42px;
+  }
+  .hudLbl {
+    font-size: 9px;
+    color: #f3ce7d;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+    text-shadow: 1px 1px 0 #000;
+  }
+  .hudVal {
+    font-size: 16px;
+    line-height: 1.05;
+    font-weight: 900;
+    color: #fff6dc;
+    text-shadow: 2px 2px 0 #000;
+  }
+  .hudVal.grazeVal { color: #fde047; }
+  .hudVal.comboVal { color: #f0abfc; }
+  .hudRoomLine {
+    font-size: 10px;
+    color: #fceec7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-top: 1px solid rgba(201, 150, 62, 0.3);
+    padding-top: 2px;
+    text-align: center;
+  }
+
+  /* Portrét Santy */
+  #santaFrame {
+    width: 76px;
+    height: 84px;
+    justify-self: center;
+    background: #1a0f0a;
+    border: 3px ridge #e3b455;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #santaCanvas {
+    width: 68px;
+    height: 68px;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* 5 slotů přijatých dárků + Dash */
+  #giftSlots {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .giftSlot {
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    border: 2px dashed rgba(217, 167, 76, 0.55);
+    background: rgba(10, 6, 4, 0.72);
+    position: relative;
+  }
+  .giftSlot.filled {
+    border: 2px solid #fde047;
+    background: linear-gradient(135deg, #c026d3 0%, #7e22ce 60%, #0891b2 100%);
+    box-shadow: 0 0 8px rgba(192, 38, 211, 0.75);
+  }
+  .giftSlot.filled::before, .giftSlot.filled::after {
+    content: "";
+    position: absolute;
+    background: #67e8f9;
+  }
+  .giftSlot.filled::before { left: 8px; top: 0; bottom: 0; width: 3px; }
+  .giftSlot.filled::after  { top: 8px; left: 0; right: 0; height: 3px; }
+  .dangerPulse .giftSlot.filled {
+    animation: slotPulse 0.5s infinite alternate;
+  }
+  @keyframes slotPulse {
+    from { box-shadow: 0 0 6px rgba(244, 63, 94, 0.75); border-color: #fde047; }
+    to   { box-shadow: 0 0 14px rgba(244, 63, 94, 1); border-color: #fb7185; transform: scale(1.1); }
+  }
+
+  #dashWrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  #dashBar {
+    width: 68px;
+    height: 9px;
+    border-radius: 4px;
+    border: 1px solid #67e8f9;
+    background: #0b1822;
+    overflow: hidden;
+  }
+  #dashFill {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, #06b6d4 0%, #67e8f9 100%);
+  }
+
+  /* Pás 5 Santových dárků */
+  #weaponStrip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+  .wSlot {
+    position: relative;
+    height: 36px;
+    background: #140b07;
+    border: 2px solid #6b4c24;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .wSlot.active {
+    border-color: #fde047;
+    background: linear-gradient(180deg, #4b2b12 0%, #241409 100%);
+    box-shadow: 0 0 10px rgba(253, 224, 71, 0.5);
+  }
+  .wKey {
+    position: absolute;
+    top: 1px;
+    left: 3px;
+    font-size: 8px;
+    color: #f3d58d;
+    font-weight: bold;
+  }
+  .wIcon {
+    font-size: 14px;
+    line-height: 1;
+  }
+  .wName {
+    font-size: 8px;
+    color: #fff6dc;
+    white-space: nowrap;
+  }
+  .wCdOverlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 0%;
+    background: rgba(8, 12, 24, 0.72);
+    pointer-events: none;
+  }
+
+  /* Minimapa vpravo v HUDu */
+  #miniWrap {
+    width: 92px;
+    height: 84px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #120b08;
+    border: 2px solid #e0b254;
+    border-radius: 5px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  #minimapCanvas {
+    width: 80px;
+    height: 80px;
+    image-rendering: pixelated;
+    display: block;
+  }
+
+  /* Překryvné obrazovky */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(16, 22, 34, 0.25) 0%, rgba(6, 9, 14, 0.78) 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    z-index: 30;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    width: min(740px, 96vw);
+    max-height: 92vh;
+    overflow-y: auto;
+    background: linear-gradient(180deg, rgba(46, 24, 13, 0.95) 0%, rgba(18, 10, 6, 0.97) 100%);
+    border: 4px solid #e3b455;
+    border-radius: 10px;
+    padding: 18px 20px;
+    text-align: center;
+    box-shadow: 0 18px 46px rgba(0,0,0,0.88), inset 0 0 22px rgba(255, 210, 90, 0.14);
+  }
+  .titleMain {
+    font-size: clamp(20px, 3.6vw, 31px);
+    font-weight: 900;
+    color: #ffe37a;
+    text-shadow: 3px 3px 0 #7a1414, 0 0 14px rgba(255, 204, 64, 0.48);
+    margin-bottom: 4px;
+  }
+  .titleMain.gameover {
+    color: #f0abfc;
+    text-shadow: 3px 3px 0 #581c87, 0 0 14px rgba(192, 38, 211, 0.65);
+  }
+  .subTitle { font-size: 13px; color: #fceec7; margin-bottom: 10px; }
+
+  .diffWrap {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 10px 0;
+    flex-wrap: wrap;
+  }
+  .diffBtn {
+    background: rgba(18, 10, 6, 0.88);
+    border: 2px solid #8c6228;
+    border-radius: 6px;
+    color: #e9d6a5;
+    padding: 6px 14px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .diffBtn.active {
+    background: linear-gradient(180deg, #9333ea 0%, #581c87 100%);
+    border-color: #67e8f9;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(103, 232, 249, 0.55);
+  }
+  .diffBtn.active[data-diff="easy"] { background: linear-gradient(180deg, #16a34a 0%, #14532d 100%); border-color: #86efac; }
+  .diffBtn.active[data-diff="extreme"] { background: linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%); border-color: #fde047; }
+
+  .ruleBanner {
+    font-size: 12px;
+    font-weight: bold;
+    color: #fef08a;
+    background: rgba(120, 28, 70, 0.45);
+    border: 1px solid #f0abfc;
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin-bottom: 10px;
+  }
+  .controlsLine {
+    font-size: 11px;
+    line-height: 1.5;
+    color: #ffefc2;
+    background: rgba(14, 8, 5, 0.72);
+    border: 1px solid #a4762a;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 8px 0 14px 0;
+  }
+  .statsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px;
+    margin: 12px 0 14px 0;
+  }
+  .statCard {
+    background: rgba(14, 8, 5, 0.75);
+    border: 2px solid #a4762a;
+    border-radius: 6px;
+    padding: 7px;
+  }
+  .statCard .l { font-size: 10px; color: #f0cb78; }
+  .statCard .v { font-size: 18px; font-weight: 900; color: #fff6dc; }
+
+  .btnRow {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  .playBtn {
+    display: inline-block;
+    background: linear-gradient(180deg, #dc3535 0%, #911414 100%);
+    color: #fff9e2;
+    border: 3px solid #ffd56b;
+    border-radius: 6px;
+    padding: 9px 24px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #4d0a0a, 0 8px 18px rgba(0,0,0,0.55);
+  }
+  .playBtn.alt {
+    background: linear-gradient(180deg, #2563eb 0%, #1e3a8a 100%);
+    border-color: #93c5fd;
+    box-shadow: 0 4px 0 #172554, 0 8px 18px rgba(0,0,0,0.55);
+  }
+
+  /* KATALOG */
+  .catTabs {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 10px 0 12px 0;
+    flex-wrap: wrap;
+  }
+  .catTab {
+    background: #23130b;
+    border: 2px solid #9c712d;
+    border-radius: 5px;
+    color: #f3d58d;
+    padding: 6px 14px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .catTab.active {
+    background: #6b3d18;
+    border-color: #fde047;
+    color: #fff;
+  }
+  .catGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px;
+    text-align: left;
+    max-height: 56vh;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .catItem {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    background: rgba(14, 8, 5, 0.85);
+    border: 2px solid #8c6228;
+    border-radius: 6px;
+    padding: 7px;
+  }
+  .catItem canvas {
+    width: 48px;
+    height: 48px;
+    flex: 0 0 48px;
+    image-rendering: pixelated;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(217, 167, 76, 0.45);
+    border-radius: 4px;
+  }
+  .catName { font-size: 12px; font-weight: 900; color: #ffe37a; margin-bottom: 2px; }
+  .catBadge { font-size: 10px; font-weight: bold; color: #67e8f9; margin-bottom: 2px; }
+  .catDesc { font-size: 10px; color: #f6e7c2; line-height: 1.3; }
+
+  #buriedCanvas {
+    width: 96px; height: 96px;
+    margin: 4px auto 8px auto;
+    display: block;
+    image-rendering: pixelated;
+    border: 3px solid #d9a74c;
+    border-radius: 8px;
+    background: #1a1026;
+  }
+
+  @media (max-width: 780px) {
+    .topTitle { font-size: 10px; }
+    #hudBar {
+      height: 108px;
+      flex: 0 0 108px;
+      grid-template-columns: 1fr 58px 1.4fr;
+    }
+    #miniWrap { display: none; }
+    #santaFrame { width: 58px; height: 78px; }
+    #santaCanvas { width: 52px; height: 52px; }
+    .giftSlot { width: 16px; height: 16px; }
+    .giftSlot.filled::before { left: 6px; width: 3px; }
+    .giftSlot.filled::after  { top: 6px; height: 3px; }
+    .wName { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Horní tenká lišta -->
+  <div id="topBar">
+    <div class="topLeft">
+      <span class="topTitle">🎁 DÁRKOVÝ DOOM — Velký katalog</span>
+      <span class="topBadge" id="topDiffBadge">BULLET HELL</span>
+    </div>
+    <div class="topRight">
+      <button class="topBtn accent" id="catalogBtn" type="button">📖 KATALOG (C)</button>
+      <button class="topBtn" id="pauseBtn" type="button">⏸ PAUZA (P)</button>
+      <button class="topBtn" id="muteBtn" type="button">🔊 ZVUK (V)</button>
+    </div>
+  </div>
+
+  <!-- 3D Výřez -->
+  <div id="viewportWrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="hitFlash"></div>
+    <div id="grazeFlash"></div>
+    <div id="goldFlash"></div>
+    <div id="crosshair"></div>
+    <div id="toast"></div>
+
+    <!-- Zvětšená minimapa (klávesa M) -->
+    <div id="bigMapWrap">
+      <canvas id="bigMapCanvas" width="240" height="240"></canvas>
+    </div>
+
+    <!-- Dotykové ovládání -->
+    <div id="touchControls">
+      <div class="touchPad">
+        <button class="tBtn" type="button" data-key="q_turn">↺</button>
+        <button class="tBtn" type="button" data-key="w">▲</button>
+        <button class="tBtn" type="button" data-key="e_turn">↻</button>
+        <button class="tBtn" type="button" data-key="a">◀</button>
+        <button class="tBtn" type="button" data-key="s">▼</button>
+        <button class="tBtn" type="button" data-key="d">▶</button>
+      </div>
+      <div class="touchRight">
+        <button class="tBtn dash" type="button" id="touchDashBtn">DASH</button>
+        <button class="tBtn throw" type="button" id="touchThrowBtn">HODIT<br>DÁREK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Spodní DOOM-style HUD panel -->
+  <div id="hudBar">
+    <!-- Levý panel: Doručení, Skóre, Graze, Combo, Patro + Místnost -->
+    <div class="hudPanel">
+      <div class="hudRow">
+        <div class="hudStat"><div class="hudLbl">DORUČ.</div><div class="hudVal" id="hudDelivered">0/10</div></div>
+        <div class="hudStat"><div class="hudLbl">SKÓRE</div><div class="hudVal" id="hudScore">0</div></div>
+        <div class="hudStat"><div class="hudLbl">GRAZE</div><div class="hudVal grazeVal" id="hudGraze">0</div></div>
+        <div class="hudStat"><div class="hudLbl">COMBO</div><div class="hudVal comboVal" id="hudCombo">x1</div></div>
+      </div>
+      <div class="hudRoomLine" id="hudRoomLine">1. patro · Stará dílna · Vstupní síň</div>
+    </div>
+
+    <!-- Střed-vlevo: Animovaný portrét Santy -->
+    <div id="santaFrame">
+      <canvas id="santaCanvas" width="32" height="32"></canvas>
+    </div>
+
+    <!-- Střed-vpravo: 5 slotů přijatých dárků + Dash + 5 Santových dárků -->
+    <div class="hudPanel">
+      <div class="hudRow" id="receivedWrap">
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span class="hudLbl" id="hudReceivedLbl">PŘIJATÉ (0/5):</span>
+          <div id="giftSlots">
+            <div class="giftSlot" id="slot0"></div>
+            <div class="giftSlot" id="slot1"></div>
+            <div class="giftSlot" id="slot2"></div>
+            <div class="giftSlot" id="slot3"></div>
+            <div class="giftSlot" id="slot4"></div>
+          </div>
+        </div>
+        <div id="dashWrap">
+          <span class="hudLbl">DASH</span>
+          <div id="dashBar"><div id="dashFill"></div></div>
+        </div>
+      </div>
+      <div id="weaponStrip">
+        <div class="wSlot active" data-w="0"><span class="wKey">1</span><span class="wIcon">🎁</span><span class="wName">Klasik</span><div class="wCdOverlay" id="wCd0"></div></div>
+        <div class="wSlot" data-w="1"><span class="wKey">2</span><span class="wIcon">🎄</span><span class="wName">Troj</span><div class="wCdOverlay" id="wCd1"></div></div>
+        <div class="wSlot" data-w="2"><span class="wKey">3</span><span class="wIcon">🚀</span><span class="wName">Rychlo</span><div class="wCdOverlay" id="wCd2"></div></div>
+        <div class="wSlot" data-w="3"><span class="wKey">4</span><span class="wIcon">👑</span><span class="wName">Zlatý</span><div class="wCdOverlay" id="wCd3"></div></div>
+        <div class="wSlot" data-w="4"><span class="wKey">5</span><span class="wIcon">🌟</span><span class="wName">Hvězda</span><div class="wCdOverlay" id="wCd4"></div></div>
+      </div>
+    </div>
+
+    <!-- Vpravo: Zvětšitelná 24x24 minimapa -->
+    <div id="miniWrap" title="Klikni nebo stiskni M pro zvětšení">
+      <canvas id="minimapCanvas" width="80" height="80"></canvas>
+    </div>
+  </div>
+
+  <!-- ÚVODNÍ MENU NAD ŽIVÝM 3D POHLEDEM -->
+  <div id="titleOverlay" class="overlay">
+    <div class="panel">
+      <div class="titleMain">DÁRKOVÝ DOOM</div>
+      <div class="subTitle">Severní dílna — <strong>Velký katalog (Bullet Hell)</strong></div>
+      <div class="diffWrap" id="diffSelector">
+        <button class="diffBtn" type="button" data-diff="easy">LEHČÍ</button>
+        <button class="diffBtn active" type="button" data-diff="normal">BULLET HELL</button>
+        <button class="diffBtn" type="button" data-diff="extreme">EXTRÉMNÍ</button>
+      </div>
+      <div class="ruleBanner">8 typů elfů • 8 typů jejich dárků • 5 Santových dárků • 5 zásahů = Zavalily tě dárky!</div>
+      <div class="controlsLine">
+        <strong>Pohyb:</strong> WASD &nbsp;|&nbsp; <strong>Otáčení:</strong> ←→ / myš &nbsp;|&nbsp; <strong>Hod:</strong> Mezerník / LMB &nbsp;|&nbsp; <strong>Dash:</strong> Shift<br>
+        <strong>Dárky:</strong> 1–5 / Q / E / kolečko &nbsp;|&nbsp; <strong>Katalog:</strong> C / Tab &nbsp;|&nbsp; <strong>Mapa:</strong> M &nbsp;|&nbsp; <strong>Pauza:</strong> P / Esc &nbsp;|&nbsp; <strong>Zvuk:</strong> V
+      </div>
+      <div class="btnRow">
+        <button class="playBtn" id="playBtn" type="button">HRÁT</button>
+        <button class="playBtn alt" id="openCatalogTitleBtn" type="button">📖 KATALOG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUZA -->
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="titleMain">PAUZA</div>
+      <div class="subTitle">Uprav obtížnost nebo nahlédni do katalogu elfů a dárků.</div>
+      <div class="diffWrap" id="pauseDiffSelector">
+        <button class="diffBtn" type="button" data-diff="easy">LEHČÍ</button>
+        <button class="diffBtn active" type="button" data-diff="normal">BULLET HELL</button>
+        <button class="diffBtn" type="button" data-diff="extreme">EXTRÉMNÍ</button>
+      </div>
+      <div class="btnRow">
+        <button class="playBtn" id="resumeBtn" type="button">Pokračovat</button>
+        <button class="playBtn alt" id="openCatalogPauseBtn" type="button">📖 Katalog</button>
+        <button class="playBtn alt" id="pauseRestartBtn" type="button">Restart patra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KATALOG ELFŮ A DÁRKŮ (C / Tab) -->
+  <div id="catalogOverlay" class="overlay hidden">
+    <div class="panel" style="width:min(820px,96vw);">
+      <div class="titleMain" style="font-size:24px;">VELKÝ KATALOG DÍLNY</div>
+      <div class="catTabs">
+        <button class="catTab active" type="button" data-tab="elves">Elfové (8)</button>
+        <button class="catTab" type="button" data-tab="enemyGifts">Dárky elfů (8)</button>
+        <button class="catTab" type="button" data-tab="santaGifts">Santovy dárky (5)</button>
+      </div>
+      <div class="catGrid" id="catalogGrid"></div>
+      <div class="btnRow" style="margin-top:12px;">
+        <button class="playBtn" id="closeCatalogBtn" type="button">Zavřít katalog</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DOKONČENÍ PATRA -->
+  <div id="levelOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="titleMain" id="levelClearTitle">PATRO DOKONČENO!</div>
+      <div class="subTitle" id="levelClearSub">Všichni elfové dostali svůj dárek a zmizeli s úsměvem!</div>
+      <div class="statsGrid">
+        <div class="statCard"><div class="l">DORUČENO</div><div class="v" id="lvlDelivered">10/10</div></div>
+        <div class="statCard"><div class="l">GRAZE</div><div class="v" id="lvlGraze">0</div></div>
+        <div class="statCard"><div class="l">SKÓRE</div><div class="v" id="lvlScore">0</div></div>
+        <div class="statCard"><div class="l">ČAS</div><div class="v" id="lvlTime">0:00</div></div>
+      </div>
+      <button class="playBtn" id="nextLevelBtn" type="button">Další patro</button>
+    </div>
+  </div>
+
+  <!-- PROHRA (5/5) -->
+  <div id="gameoverOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="titleMain gameover">ZAVALILY TĚ DÁRKY! (5/5)</div>
+      <div class="subTitle">Elfové ti nadělili víc balíčků, než jsi stihl uhnout!</div>
+      <canvas id="buriedCanvas" width="64" height="64"></canvas>
+      <div class="statsGrid">
+        <div class="statCard"><div class="l">PATRO</div><div class="v" id="goLevel">1/3</div></div>
+        <div class="statCard"><div class="l">DORUČENO</div><div class="v" id="goDelivered">0</div></div>
+        <div class="statCard"><div class="l">GRAZE</div><div class="v" id="goGraze">0</div></div>
+        <div class="statCard"><div class="l">MAX COMBO</div><div class="v" id="goCombo">x1</div></div>
+        <div class="statCard"><div class="l">TYPY ELFŮ</div><div class="v" id="goTypes">0/8</div></div>
+      </div>
+      <div class="btnRow">
+        <button class="playBtn" id="retryLevelBtn" type="button">HRÁT ZNOVU</button>
+        <button class="playBtn alt" id="newGameBtn" type="button">Od 1. patra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VÍTĚZSTVÍ -->
+  <div id="victoryOverlay" class="overlay hidden">
+    <div class="panel">
+      <div class="titleMain">SEVERNÍ DÍLNA ZACHRÁNĚNA!</div>
+      <div class="subTitle">Všech 39 elfů ze všech 8 typů má svůj vysněný dárek!</div>
+      <div class="statsGrid">
+        <div class="statCard"><div class="l">DORUČENO</div><div class="v" id="vicDelivered">39/39</div></div>
+        <div class="statCard"><div class="l">GRAZE</div><div class="v" id="vicGraze">0</div></div>
+        <div class="statCard"><div class="l">SKÓRE</div><div class="v" id="vicScore">0</div></div>
+        <div class="statCard"><div class="l">ČAS</div><div class="v" id="vicTime">0:00</div></div>
+      </div>
+      <button class="playBtn" id="playAgainBtn" type="button">HRÁT ZNOVU</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. KONSTANTY, LIMITY POOLŮ A KONFIGURACE
+  // =========================================================================
+  const INTERNAL_W = 480;
+  const INTERNAL_H = 270;
+  const TEX_SIZE = 64;
+  const MAP_SIZE = 24;
+  const CAMERA_PLANE_LEN = 0.66;
+  const MAX_DDA_STEPS = 48;
+
+  // Férové bullet-hell hitboxy
+  const PLAYER_WALL_RADIUS = 0.25;
+  const PLAYER_HIT_RADIUS = 0.14;
+  const ENEMY_GIFT_RADIUS = 0.13;
+  const GRAZE_RADIUS = 0.48;
+  const MAX_RECEIVED_GIFTS = 5;
+
+  // Pevné stropy object poolů
+  const MAX_ENEMY_GIFTS = 260;
+  const MAX_PLAYER_GIFTS = 45;
+  const MAX_PARTICLES = 180;
+  const MAX_FLOATING_TEXTS = 30;
+
+  const DIFFICULTIES = {
+    easy:    { label: 'LEHČÍ',       cdMult: 1.40, densMult: 0.72, spdMult: 0.80, windup: 0.56 },
+    normal:  { label: 'BULLET HELL', cdMult: 0.92, densMult: 1.00, spdMult: 1.00, windup: 0.44 },
+    extreme: { label: 'EXTRÉMNÍ',    cdMult: 0.64, densMult: 1.32, spdMult: 1.24, windup: 0.34 }
+  };
+
+  // Definice 8 typů elfů
+  const ELF_DEFS = {
+    apprentice: {
+      id: 'apprentice', name: 'Dílnový učeň', color: '#4ade80', hp: 1,
+      badge: '1 dárek · Vějíř',
+      desc: 'Zelená čepice s bambulí a červená vesta. Hází klasický vějíř červených krabic.'
+    },
+    baker: {
+      id: 'baker', name: 'Cukrovinkář', color: '#fb7185', hp: 1,
+      badge: '1 dárek · Spirála',
+      desc: 'Bílá kuchařská čepice s lízátkem. Hází spirálu z bumerangových cukrovinek.'
+    },
+    sprinter: {
+      id: 'sprinter', name: 'Skřítek rychlík', color: '#38bdf8', hp: 1,
+      badge: '1 dárek · Pohyb + Salva',
+      desc: 'Modrá šála a křidélka na čepici. Aktivně pobíhá po místnosti a hází rychlotuby.'
+    },
+    snow_engineer: {
+      id: 'snow_engineer', name: 'Sněhový stavitel', color: '#93c5fd', hp: 1,
+      badge: '1 dárek · Odrazovky',
+      desc: 'Huňatá beranice a ledová lucerna. Hází ledové krychle, které se 1× odrazí od zdi.'
+    },
+    foreman: {
+      id: 'foreman', name: 'Hlavní mistr', color: '#c084fc', hp: 2,
+      badge: '2 dárky · Prstenec & Šroubovice',
+      desc: 'Knír a zlatofialová čepice. Po 1. dárku zrychlí rytmus. Hází husté prstence.'
+    },
+    bell_mage: {
+      id: 'bell_mage', name: 'Kouzelný zvonař', color: '#a78bfa', hp: 1,
+      badge: '1–2 dárky · Tříštivé',
+      desc: 'Vznáší se ve špičatém hvězdicovém klobouku. Hází balíčky, které se dělí na 4.'
+    },
+    juggler: {
+      id: 'juggler', name: 'Žonglér šprýmař', color: '#fb923c', hp: 1,
+      badge: '1 dárek · Pružiny',
+      desc: 'Dvourohá šaškovská čepice. Neustále nadskakuje a hází šachovnicovou vlnu pružin.'
+    },
+    arch_elf: {
+      id: 'arch_elf', name: 'Velmistr dárků', color: '#facc15', hp: 3,
+      badge: '3 dárky · Mini-boss',
+      desc: 'Karmínová koruna a plášť s hermelínem. Střídá všechny vzorce včetně megadárů!'
+    }
+  };
+
+  // Definice 8 typů nepřátelských dárků
+  const ENEMY_GIFT_DEFS = {
+    box:          { id: 'box',          name: 'Klasická krabice',     dot: '#ef4444', badge: 'Rovný let',          desc: 'Červená krychle se zlatou stuhou letící rovně.' },
+    tube:         { id: 'tube',         name: 'Rychlá tuba',          dot: '#22d3ee', badge: 'Vysoká rychlost',    desc: 'Azurový válec se stříbrnými proužky a modrou stopou.' },
+    candy:        { id: 'candy',        name: 'Bumerangová cukrovka', dot: '#fb7185', badge: 'Vlnovka / oblouk',   desc: 'Červenobílá cukrovinka letící v hravé vlnovce.' },
+    ice:          { id: 'ice',          name: 'Ledová odrazovka',     dot: '#60a5fa', badge: '1× odraz od zdi',    desc: 'Průhledná ledová kostka, která se jednou odrazí zpět.' },
+    split:        { id: 'split',        name: 'Tříštivý balíček',     dot: '#c084fc', badge: 'Rozdělí se na 4',    desc: 'Krátce zabliká a pak se rozdělí do kříže na 4 mini-dárky.' },
+    spring:       { id: 'spring',       name: 'Skákavý šprýmař',      dot: '#a3e635', badge: 'Pulzující rychlost', desc: 'Oranžovo-limetková pružinová krabice měnící rychlost.' },
+    mega:         { id: 'mega',         name: 'Obří megadár',         dot: '#f43f5e', badge: 'Kruh 8 mini-dárků',  desc: 'Pomalý velký balík, který vybuchne v kruh 8 dárků.' },
+    golden_bonus: { id: 'golden_bonus', name: 'Zlatý bonusový balík', dot: '#fde047', badge: 'Léčí -1 & +250 b.',  desc: 'Vzácný! Nebolí: odečte 1 přijatý dárek a obnoví Dash.' }
+  };
+
+  // Definice 5 typů Santových dárků
+  const SANTA_WEAPONS = [
+    { id: 'classic', name: 'Klasický dárek',  short: 'Klasik', icon: '🎁', color: '#dc2626', rib: '#fde047', cd: 0.22, power: 1, speed: 10.5, desc: 'Spolehlivý a rychlý červený dárek bez dlouhého čekání.' },
+    { id: 'triple',  name: 'Trojdárek',       short: 'Troj',   icon: '🎄', color: '#16a34a', rib: '#fde047', cd: 0.42, power: 1, speed: 9.8,  desc: 'Hodí vějíř 3 menších zelených balíčků najednou.' },
+    { id: 'fast',    name: 'Rychlodárek',     short: 'Rychlo', icon: '🚀', color: '#0284c7', rib: '#e0f2fe', cd: 0.26, power: 1, speed: 15.2, desc: 'Extra rychlá modrá tuba s dlouhým dosahem.' },
+    { id: 'golden',  name: 'Těžký zlatý dárek', short: 'Zlatý', icon: '👑', color: '#eab308', rib: '#dc2626', cd: 1.50, power: 2, speed: 8.6,  desc: 'Platí za 2 doručení a cestou smaže nepřátelské dárky!' },
+    { id: 'star',    name: 'Slavnostní hvězda', short: 'Hvězda', icon: '🌟', color: '#ec4899', rib: '#fef08a', cd: 3.20, power: 2, speed: 9.2, desc: 'Vybuchne jiskrovou vlnou (radius 1.6) a rozptýlí střely.' }
+  ];
+
+  const gameCanvas = document.getElementById('gameCanvas');
+  const ctx = gameCanvas.getContext('2d');
+  gameCanvas.width = INTERNAL_W;
+  gameCanvas.height = INTERNAL_H;
+  ctx.imageSmoothingEnabled = false;
+
+  const minimapCanvas = document.getElementById('minimapCanvas');
+  const miniCtx = minimapCanvas.getContext('2d');
+  const bigMapCanvas = document.getElementById('bigMapCanvas');
+  const bigMapCtx = bigMapCanvas.getContext('2d');
+  const santaCanvas = document.getElementById('santaCanvas');
+  const santaCtx = santaCanvas.getContext('2d');
+  const buriedCanvas = document.getElementById('buriedCanvas');
+  const buriedCtx = buriedCanvas.getContext('2d');
+
+  const ui = {
+    topDiffBadge: document.getElementById('topDiffBadge'),
+    catalogBtn: document.getElementById('catalogBtn'),
+    pauseBtn: document.getElementById('pauseBtn'),
+    muteBtn: document.getElementById('muteBtn'),
+    hitFlash: document.getElementById('hitFlash'),
+    grazeFlash: document.getElementById('grazeFlash'),
+    goldFlash: document.getElementById('goldFlash'),
+    toast: document.getElementById('toast'),
+    bigMapWrap: document.getElementById('bigMapWrap'),
+    hudDelivered: document.getElementById('hudDelivered'),
+    hudScore: document.getElementById('hudScore'),
+    hudGraze: document.getElementById('hudGraze'),
+    hudCombo: document.getElementById('hudCombo'),
+    hudRoomLine: document.getElementById('hudRoomLine'),
+    receivedWrap: document.getElementById('receivedWrap'),
+    hudReceivedLbl: document.getElementById('hudReceivedLbl'),
+    slots: [0, 1, 2, 3, 4].map(i => document.getElementById('slot' + i)),
+    dashFill: document.getElementById('dashFill'),
+    wSlots: Array.from(document.querySelectorAll('.wSlot')),
+    wCds: [0, 1, 2, 3, 4].map(i => document.getElementById('wCd' + i)),
+    miniWrap: document.getElementById('miniWrap'),
+    titleOverlay: document.getElementById('titleOverlay'),
+    pauseOverlay: document.getElementById('pauseOverlay'),
+    catalogOverlay: document.getElementById('catalogOverlay'),
+    catalogGrid: document.getElementById('catalogGrid'),
+    levelOverlay: document.getElementById('levelOverlay'),
+    gameoverOverlay: document.getElementById('gameoverOverlay'),
+    victoryOverlay: document.getElementById('victoryOverlay'),
+    levelClearTitle: document.getElementById('levelClearTitle'),
+    levelClearSub: document.getElementById('levelClearSub'),
+    lvlDelivered: document.getElementById('lvlDelivered'),
+    lvlGraze: document.getElementById('lvlGraze'),
+    lvlScore: document.getElementById('lvlScore'),
+    lvlTime: document.getElementById('lvlTime'),
+    goLevel: document.getElementById('goLevel'),
+    goDelivered: document.getElementById('goDelivered'),
+    goGraze: document.getElementById('goGraze'),
+    goCombo: document.getElementById('goCombo'),
+    goTypes: document.getElementById('goTypes'),
+    vicDelivered: document.getElementById('vicDelivered'),
+    vicGraze: document.getElementById('vicGraze'),
+    vicScore: document.getElementById('vicScore'),
+    vicTime: document.getElementById('vicTime'),
+    playBtn: document.getElementById('playBtn'),
+    openCatalogTitleBtn: document.getElementById('openCatalogTitleBtn'),
+    resumeBtn: document.getElementById('resumeBtn'),
+    openCatalogPauseBtn: document.getElementById('openCatalogPauseBtn'),
+    pauseRestartBtn: document.getElementById('pauseRestartBtn'),
+    closeCatalogBtn: document.getElementById('closeCatalogBtn'),
+    nextLevelBtn: document.getElementById('nextLevelBtn'),
+    retryLevelBtn: document.getElementById('retryLevelBtn'),
+    newGameBtn: document.getElementById('newGameBtn'),
+    playAgainBtn: document.getElementById('playAgainBtn'),
+    touchDashBtn: document.getElementById('touchDashBtn'),
+    touchThrowBtn: document.getElementById('touchThrowBtn'),
+    diffBtns: Array.from(document.querySelectorAll('.diffBtn')),
+    catTabs: Array.from(document.querySelectorAll('.catTab'))
+  };
+
+  const zBuffer = new Float32Array(INTERNAL_W);
+
+  // =========================================================================
+  // 2. WEB AUDIO API (CHIPTUNE MELODIE + UNIKÁTNÍ SFX PRO VŠECHNY MECHANIKY)
+  // =========================================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+      this.musicTimer = null;
+      this.noteIdx = 0;
+      this.lastBurst = 0;
+      this.lastGraze = 0;
+      this.lastWarn = 0;
+      this.melody = [
+        [659.25, 0.19], [659.25, 0.19], [659.25, 0.36],
+        [659.25, 0.19], [659.25, 0.19], [659.25, 0.36],
+        [659.25, 0.19], [783.99, 0.19], [523.25, 0.28], [587.33, 0.10], [659.25, 0.44],
+        [0, 0.14],
+        [698.46, 0.19], [698.46, 0.19], [698.46, 0.28], [698.46, 0.10],
+        [698.46, 0.19], [659.25, 0.19], [659.25, 0.19], [659.25, 0.19],
+        [587.33, 0.19], [587.33, 0.19], [659.25, 0.19], [587.33, 0.36], [783.99, 0.36]
+      ];
+    }
+    init() {
+      if (!this.enabled) return;
+      try {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        this.startMusic();
+      } catch (e) {}
+    }
+    toggle() {
+      this.enabled = !this.enabled;
+      ui.muteBtn.textContent = this.enabled ? '🔊 ZVUK (V)' : '🔇 TICHO (V)';
+      if (this.enabled) this.init();
+      else if (this.musicTimer) { clearTimeout(this.musicTimer); this.musicTimer = null; }
+    }
+    tone(freq, dur, type = 'triangle', vol = 0.05, slideTo = null, delay = 0) {
+      if (!this.enabled || !this.ctx || freq <= 0) return;
+      try {
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    }
+    startMusic() {
+      if (this.musicTimer || !this.enabled) return;
+      const tick = () => {
+        if (!this.enabled) { this.musicTimer = null; return; }
+        const pair = this.melody[this.noteIdx];
+        this.noteIdx = (this.noteIdx + 1) % this.melody.length;
+        if (gameState === 'PLAYING' && pair[0] > 0) this.tone(pair[0], pair[1] * 0.78, 'triangle', 0.015);
+        this.musicTimer = setTimeout(tick, Math.round(pair[1] * 1000));
+      };
+      tick();
+    }
+    playThrow(idx) {
+      if (idx === 0) this.tone(260, 0.09, 'triangle', 0.055, 620);
+      else if (idx === 1) { this.tone(300, 0.08, 'triangle', 0.05, 580); this.tone(380, 0.08, 'triangle', 0.04, 680, 0.04); }
+      else if (idx === 2) this.tone(540, 0.11, 'square', 0.03, 980);
+      else if (idx === 3) this.tone(180, 0.22, 'triangle', 0.075, 420);
+      else { this.tone(440, 0.12, 'sine', 0.06, 880); this.tone(660, 0.18, 'triangle', 0.05, 1320, 0.05); }
+    }
+    playDash() { this.tone(190, 0.15, 'sine', 0.075, 610); }
+    playBounce() { this.tone(920, 0.06, 'sine', 0.035, 1380); }
+    playSplit() { this.tone(660, 0.08, 'triangle', 0.045, 1280); this.tone(990, 0.09, 'sine', 0.035, 1520, 0.04); }
+    playMegaBoom() { this.tone(210, 0.24, 'sawtooth', 0.05, 70); this.tone(520, 0.18, 'triangle', 0.04, 180, 0.04); }
+    playGoldBonus() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.22, 'sine', 0.065, f * 1.04, i * 0.055));
+    }
+    playWarn() {
+      const now = performance.now();
+      if (now - this.lastWarn < 150) return;
+      this.lastWarn = now;
+      this.tone(1180, 0.055, 'sine', 0.038, 1490);
+    }
+    playBurst() {
+      const now = performance.now();
+      if (now - this.lastBurst < 120) return;
+      this.lastBurst = now;
+      this.tone(500 + Math.random() * 140, 0.05, 'triangle', 0.022, 290);
+    }
+    playGraze() {
+      const now = performance.now();
+      if (now - this.lastGraze < 70) return;
+      this.lastGraze = now;
+      this.tone(1720, 0.045, 'sine', 0.032, 2320);
+    }
+    playElfHappy() {
+      this.tone(523.25, 0.07, 'square', 0.03);
+      this.tone(659.25, 0.08, 'square', 0.03, null, 0.05);
+      this.tone(880, 0.12, 'triangle', 0.05, null, 0.10);
+    }
+    playPlayerHit() {
+      this.tone(720, 0.07, 'triangle', 0.07, 410);
+      this.tone(170, 0.2, 'sawtooth', 0.06, 62, 0.04);
+    }
+    playLevelClear() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, i === 3 ? 0.36 : 0.15, 'triangle', 0.06, null, i * 0.1));
+    }
+    playGameOver() {
+      [659.25, 587.33, 523.25, 440, 329.63].forEach((f, i) => this.tone(f, i === 4 ? 0.4 : 0.15, 'triangle', 0.065, f * 0.95, i * 0.12));
+    }
+  }
+
+  const sfx = new SoundEngine();
+
+  // =========================================================================
+  // 3. 7 PROCEDURÁLNÍCH 64×64 TEXTUR STĚN
+  // =========================================================================
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function createWallTextures() {
+    const normal = {}, dark = {};
+    const mkDark = (src) => {
+      const c = makeCanvas(TEX_SIZE, TEX_SIZE), g = c.getContext('2d');
+      g.drawImage(src, 0, 0);
+      g.fillStyle = 'rgba(6, 10, 20, 0.30)';
+      g.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+      return c;
+    };
+
+    // 1: Teplé cihly dílny
+    {
+      const c = makeCanvas(64, 64), g = c.getContext('2d');
+      g.fillStyle = '#d4cabd'; g.fillRect(0, 0, 64, 64);
+      for (let r = 0; r < 4; r++) {
+        const y = r * 16, off = (r % 2) * 16;
+        for (let x = -16; x < 64; x += 32) {
+          g.fillStyle = (r + Math.abs(x)) % 3 === 0 ? '#8c2822' : '#a8342a';
+          g.fillRect(x + off + 1, y + 1, 30, 14);
+        }
+      }
+      normal[1] = c; dark[1] = mkDark(c);
+    }
+    // 2: Dřevěné obložení
+    {
+      const c = makeCanvas(64, 64), g = c.getContext('2d');
+      g.fillStyle = '#4a2914'; g.fillRect(0, 0, 64, 64);
+      for (let x = 0; x < 64; x += 16) {
+        g.fillStyle = (x / 16) % 2 === 0 ? '#6e3f21' : '#5e341a';
+        g.fillRect(x + 1, 0, 14, 64);
+        g.fillStyle = '#241207'; g.fillRect(x, 0, 1, 64);
+        g.fillStyle = '#cbd5e1'; g.fillRect(x + 4, 6, 2, 2); g.fillRect(x + 11, 56, 2, 2);
+      }
+      normal[2] = c; dark[2] = mkDark(c);
+    }
+    // 3: Regály s hračkami
+    {
+      const c = makeCanvas(64, 64), g = c.getContext('2d');
+      g.fillStyle = '#1f1009'; g.fillRect(0, 0, 64, 64);
+      const cols = ['#ef4444', '#3b82f6', '#22c55e', '#a855f7', '#f59e0b'];
+      [18, 38, 58].forEach((sy, r) => {
+        g.fillStyle = '#6b3b1e'; g.fillRect(0, sy, 64, 5);
+        for (let i = 0; i < 4; i++) {
+          const bx = 4 + i * 15, bh = 10 + ((i + r) % 4);
+          g.fillStyle = cols[(i + r) % cols.length]; g.fillRect(bx, sy - bh, 11, bh);
+          g.fillStyle = '#fde047'; g.fillRect(bx + 4, sy - bh, 2, bh);
+        }
+      });
+      normal[3] = c; dark[3] = mkDark(c);
+    }
+    // 4: Ledové kameny
+    {
+      const c = makeCanvas(64, 64), g = c.getContext('2d');
+      g.fillStyle = '#2e6385'; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = '#4e91ba'; g.fillRect(2, 2, 28, 28); g.fillRect(34, 34, 28, 28);
+      g.fillStyle = '#89cbf2'; g.fillRect(4, 4, 16, 6); g.fillRect(36, 36, 16, 6);
+      g.fillStyle = '#e0f2fe'; g.fillRect(0, 0, 64, 4); g.fillRect(14, 4, 4, 10);
+      normal[4] = c; dark[4] = mkDark(c);
+    }
+    // 5: Královský mramor
+    {
+      const c = makeCanvas(64, 64), g = c.getContext('2d');
+      g.fillStyle = '#d6d3d1'; g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#a8a29e'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, 20); g.lineTo(28, 38); g.lineTo(64, 12); g.stroke();
+      g.strokeStyle = '#d4a644'; g.lineWidth = 4; g.strokeRect(2, 2, 60, 60);
+      normal[5] = c; dark[5] = mkDark(c);
+    }
+    // 6: Slavnostní gobelín
+    {
+      const c = makeCanvas(64, 64), g = c.getContext('2d');
+      g.fillStyle = '#6b121e'; g.fillRect(0, 0, 64, 64);
+      g.strokeStyle = '#eab308'; g.lineWidth = 3; g.strokeRect(6, 6, 52, 52);
+      g.fillStyle = '#15803d';
+      g.beginPath(); g.arc(32, 32, 13, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fde047'; g.fillRect(28, 28, 8, 8);
+      normal[6] = c; dark[6] = mkDark(c);
+    }
+    // 7: Okno s padajícím sněhem
+    {
+      const c = makeCanvas(64, 64), g = c.getContext('2d');
+      g.fillStyle = '#3b2416'; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = '#0f172a'; g.fillRect(8, 8, 48, 48);
+      g.fillStyle = '#ffffff';
+      [[16,18],[28,14],[42,22],[20,34],[38,38],[46,44],[18,46],[32,28]].forEach(([x,y]) => g.fillRect(x,y,3,3));
+      g.fillStyle = '#5c361e'; g.fillRect(30, 8, 4, 48); g.fillRect(8, 30, 48, 4);
+      normal[7] = c; dark[7] = mkDark(c);
+    }
+    return { normal, dark };
+  }
+
+  // =========================================================================
+  // 4. PROCEDURÁLNÍ SPRITY: 8 ELFŮ, 8 NEPŘÁTELSKÝCH DÁRKŮ, 5 SANTOVÝCH, 4 DEKORACE
+  // =========================================================================
+  function drawElfSprite(typeId, windup = false, celebrate = false) {
+    const c = makeCanvas(48, 48), g = c.getContext('2d');
+    if (windup) {
+      g.fillStyle = 'rgba(253, 224, 71, 0.35)';
+      g.beginPath(); g.arc(24, 24, 22, 0, Math.PI * 2); g.fill();
+    }
+    // Boty
+    g.fillStyle = '#3b1d0d'; g.fillRect(14, 42, 7, 4); g.fillRect(27, 42, 7, 4);
+
+    // Tělo podle typu elfa
+    if (typeId === 'apprentice') {
+      g.fillStyle = '#b91c1c'; g.fillRect(13, 26, 22, 16);
+      g.fillStyle = '#15803d'; g.fillRect(13, 26, 4, 16); g.fillRect(31, 26, 4, 16);
+    } else if (typeId === 'baker') {
+      g.fillStyle = '#ec4899'; g.fillRect(13, 26, 22, 16);
+      g.fillStyle = '#ffffff'; g.fillRect(16, 28, 16, 14);
+    } else if (typeId === 'sprinter') {
+      g.fillStyle = '#0284c7'; g.fillRect(14, 26, 20, 16);
+      g.fillStyle = '#e0f2fe'; g.fillRect(12, 24, 24, 4);
+    } else if (typeId === 'snow_engineer') {
+      g.fillStyle = '#1d4ed8'; g.fillRect(12, 26, 24, 16);
+      g.fillStyle = '#bae6fd'; g.fillRect(12, 38, 24, 4);
+    } else if (typeId === 'foreman') {
+      g.fillStyle = '#6b21a8'; g.fillRect(10, 25, 28, 18);
+      g.fillStyle = '#facc15'; g.fillRect(10, 35, 28, 3);
+    } else if (typeId === 'bell_mage') {
+      g.fillStyle = '#4338ca'; g.fillRect(12, 24, 24, 18);
+      g.fillStyle = '#fde047'; g.fillRect(22, 28, 4, 4); g.fillRect(16, 35, 3, 3); g.fillRect(29, 34, 3, 3);
+    } else if (typeId === 'juggler') {
+      g.fillStyle = '#ea580c'; g.fillRect(13, 26, 11, 16);
+      g.fillStyle = '#16a34a'; g.fillRect(24, 26, 11, 16);
+    } else if (typeId === 'arch_elf') {
+      g.fillStyle = '#991b1b'; g.fillRect(8, 23, 32, 20);
+      g.fillStyle = '#ffffff'; g.fillRect(8, 23, 4, 20); g.fillRect(36, 23, 4, 20);
+      g.fillStyle = '#facc15'; g.fillRect(18, 25, 12, 16);
+    }
+
+    // Ruce
+    g.fillStyle = '#f8d2b0';
+    if (windup || celebrate) {
+      g.fillRect(6, 16, 5, 12); g.fillRect(37, 16, 5, 12);
+    } else {
+      g.fillRect(8, 28, 5, 9); g.fillRect(35, 28, 5, 9);
+    }
+
+    // Obličej
+    g.fillStyle = '#f8d2b0'; g.fillRect(15, 14, 18, 12);
+    g.fillStyle = '#18181b'; g.fillRect(19, 18, 2, 3); g.fillRect(27, 18, 2, 3);
+    g.fillStyle = '#7f1d1d'; g.fillRect(celebrate ? 19 : 21, 22, celebrate ? 10 : 6, celebrate ? 3 : 2);
+
+    // Specifické rysy hlavy / čepice
+    if (typeId === 'apprentice') {
+      g.fillStyle = '#16a34a'; g.fillRect(13, 9, 22, 6); g.fillRect(17, 5, 14, 4);
+      g.fillStyle = '#ffffff'; g.fillRect(13, 13, 22, 2); g.fillRect(30, 3, 5, 5);
+    } else if (typeId === 'baker') {
+      g.fillStyle = '#ffffff'; g.fillRect(14, 4, 20, 10); g.fillRect(16, 1, 16, 4);
+      g.fillStyle = '#f43f5e'; g.fillRect(32, 6, 4, 12);
+    } else if (typeId === 'sprinter') {
+      g.fillStyle = '#0284c7'; g.fillRect(14, 9, 20, 6);
+      g.fillStyle = '#38bdf8'; g.fillRect(16, 14, 6, 4); g.fillRect(26, 14, 6, 4);
+      g.fillStyle = '#e0f2fe'; g.fillRect(8, 8, 6, 4); g.fillRect(34, 8, 6, 4);
+    } else if (typeId === 'snow_engineer') {
+      g.fillStyle = '#e0f2fe'; g.fillRect(11, 7, 26, 8);
+      g.fillStyle = '#0284c7'; g.fillRect(15, 6, 18, 4);
+      g.fillStyle = '#fde047'; g.fillRect(36, 26, 6, 8);
+    } else if (typeId === 'foreman') {
+      g.fillStyle = '#f8fafc'; g.fillRect(16, 21, 16, 4); // knír
+      g.fillStyle = '#581c87'; g.fillRect(12, 7, 24, 8);
+      g.fillStyle = '#facc15'; g.fillRect(12, 13, 24, 2); g.fillRect(22, 3, 5, 5);
+    } else if (typeId === 'bell_mage') {
+      g.fillStyle = '#312e81'; g.fillRect(11, 12, 26, 3); g.fillRect(16, 6, 16, 6); g.fillRect(21, 1, 6, 5);
+      g.fillStyle = '#fde047'; g.fillRect(22, 2, 4, 4);
+    } else if (typeId === 'juggler') {
+      g.fillStyle = '#ea580c'; g.fillRect(11, 6, 12, 8);
+      g.fillStyle = '#16a34a'; g.fillRect(25, 6, 12, 8);
+      g.fillStyle = '#fde047'; g.fillRect(9, 4, 4, 4); g.fillRect(35, 4, 4, 4);
+    } else if (typeId === 'arch_elf') {
+      g.fillStyle = '#facc15'; g.fillRect(13, 5, 22, 9);
+      g.fillStyle = '#dc2626'; g.fillRect(17, 7, 4, 5); g.fillRect(27, 7, 4, 5);
+      g.fillStyle = '#67e8f9'; g.fillRect(22, 3, 4, 5);
+    }
+    return c;
+  }
+
+  function drawEnemyGiftSprite(typeId) {
+    const c = makeCanvas(48, 48), g = c.getContext('2d');
+    const def = ENEMY_GIFT_DEFS[typeId];
+
+    // Výrazné bílé/barevné halo pro čitelnost bullet-hellu
+    g.fillStyle = typeId === 'golden_bonus' ? 'rgba(253,224,71,0.65)' : 'rgba(255,255,255,0.45)';
+    g.beginPath(); g.arc(24, 24, typeId === 'mega' ? 22 : 17, 0, Math.PI * 2); g.fill();
+
+    if (typeId === 'box') {
+      g.fillStyle = '#dc2626'; g.fillRect(12, 12, 24, 24);
+      g.fillStyle = '#fde047'; g.fillRect(22, 12, 4, 24); g.fillRect(12, 22, 24, 4);
+    } else if (typeId === 'tube') {
+      g.fillStyle = '#06b6d4'; g.fillRect(15, 8, 18, 32);
+      g.fillStyle = '#ffffff'; g.fillRect(15, 16, 18, 3); g.fillRect(15, 29, 18, 3);
+    } else if (typeId === 'candy') {
+      g.fillStyle = '#ffffff'; g.fillRect(14, 14, 20, 20);
+      g.fillStyle = '#f43f5e';
+      g.fillRect(14, 14, 20, 5); g.fillRect(14, 24, 20, 5);
+      g.strokeStyle = '#9f1239'; g.lineWidth = 2; g.strokeRect(14, 14, 20, 20);
+    } else if (typeId === 'ice') {
+      g.fillStyle = '#38bdf8'; g.fillRect(11, 11, 26, 26);
+      g.fillStyle = '#e0f2fe'; g.fillRect(14, 14, 10, 10);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.strokeRect(11, 11, 26, 26);
+    } else if (typeId === 'split') {
+      g.fillStyle = '#7e22ce'; g.fillRect(12, 12, 24, 24);
+      g.fillStyle = '#fde047'; g.fillRect(22, 6, 4, 36); g.fillRect(6, 22, 36, 4);
+    } else if (typeId === 'spring') {
+      g.fillStyle = '#ea580c'; g.fillRect(12, 14, 24, 20);
+      g.fillStyle = '#a3e635'; g.fillRect(12, 22, 24, 4);
+      g.fillRect(20, 8, 8, 6);
+    } else if (typeId === 'mega') {
+      g.fillStyle = '#be123c'; g.fillRect(5, 5, 38, 38);
+      g.fillStyle = '#fde047'; g.fillRect(21, 5, 6, 38); g.fillRect(5, 21, 38, 6);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(5, 5, 38, 38);
+    } else if (typeId === 'golden_bonus') {
+      g.fillStyle = '#eab308'; g.fillRect(11, 11, 26, 26);
+      g.fillStyle = '#fef9c3'; g.fillRect(22, 7, 4, 34); g.fillRect(7, 22, 34, 4);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.strokeRect(11, 11, 26, 26);
+    }
+    if (def && typeId !== 'mega') {
+      g.fillStyle = def.dot;
+      g.fillRect(22, 22, 4, 4);
+    }
+    return c;
+  }
+
+  function drawSantaGiftSprite(wDef) {
+    const c = makeCanvas(48, 48), g = c.getContext('2d');
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.beginPath(); g.arc(24, 24, 18, 0, Math.PI * 2); g.fill();
+    if (wDef.id === 'star') {
+      g.fillStyle = wDef.color;
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const r = i % 2 === 0 ? 18 : 8;
+        if (i === 0) g.moveTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r);
+        else g.lineTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r);
+      }
+      g.closePath(); g.fill();
+      g.fillStyle = '#fef08a'; g.beginPath(); g.arc(24, 24, 5, 0, Math.PI * 2); g.fill();
+    } else if (wDef.id === 'fast') {
+      g.fillStyle = wDef.color; g.fillRect(15, 8, 18, 32);
+      g.fillStyle = wDef.rib; g.fillRect(15, 18, 18, 4); g.fillRect(15, 28, 18, 4);
+    } else {
+      g.fillStyle = wDef.color; g.fillRect(11, 13, 26, 24);
+      g.fillStyle = wDef.rib; g.fillRect(22, 13, 4, 24); g.fillRect(11, 23, 26, 4);
+      g.fillRect(16, 8, 6, 5); g.fillRect(26, 8, 6, 5);
+    }
+    return c;
+  }
+
+  function createDecorSprites() {
+    const d = {};
+    // Stromeček
+    {
+      const c = makeCanvas(48, 48), g = c.getContext('2d');
+      g.fillStyle = '#5c3318'; g.fillRect(20, 38, 8, 8);
+      g.fillStyle = '#15803d'; g.fillRect(8, 28, 32, 11); g.fillRect(12, 19, 24, 11); g.fillRect(17, 10, 14, 10);
+      g.fillStyle = '#ef4444'; g.fillRect(15, 31, 4, 4); g.fillRect(28, 22, 4, 4);
+      g.fillStyle = '#fde047'; g.fillRect(21, 4, 6, 6);
+      d.tree = c;
+    }
+    // Sněhulák
+    {
+      const c = makeCanvas(48, 48), g = c.getContext('2d');
+      g.fillStyle = '#f1f5f9'; g.fillRect(12, 30, 24, 16); g.fillRect(15, 18, 18, 13); g.fillRect(18, 9, 12, 10);
+      g.fillStyle = '#f97316'; g.fillRect(23, 13, 6, 2);
+      g.fillStyle = '#1e293b'; g.fillRect(20, 11, 2, 2); g.fillRect(26, 11, 2, 2);
+      g.fillStyle = '#dc2626'; g.fillRect(14, 18, 20, 3);
+      d.snowman = c;
+    }
+    // Hromada dárků
+    {
+      const c = makeCanvas(48, 48), g = c.getContext('2d');
+      g.fillStyle = '#dc2626'; g.fillRect(8, 26, 16, 16);
+      g.fillStyle = '#fde047'; g.fillRect(14, 26, 4, 16); g.fillRect(8, 32, 16, 4);
+      g.fillStyle = '#2563eb'; g.fillRect(24, 30, 14, 12);
+      g.fillStyle = '#ffffff'; g.fillRect(29, 30, 4, 12);
+      d.gifts = c;
+    }
+    // Krb
+    {
+      const c = makeCanvas(48, 48), g = c.getContext('2d');
+      g.fillStyle = '#57534e'; g.fillRect(6, 14, 36, 32);
+      g.fillStyle = '#1c1917'; g.fillRect(13, 24, 22, 22);
+      g.fillStyle = '#f97316'; g.fillRect(16, 30, 16, 16);
+      g.fillStyle = '#fde047'; g.fillRect(20, 34, 8, 12);
+      d.fireplace = c;
+    }
+    return d;
+  }
+
+  const wallTextures = createWallTextures();
+  const elfSprites = {};
+  Object.keys(ELF_DEFS).forEach(k => {
+    elfSprites[k] = {
+      wait: drawElfSprite(k, false, false),
+      windup: drawElfSprite(k, true, false),
+      celebrate: drawElfSprite(k, false, true)
+    };
+  });
+  const enemyGiftSprites = {};
+  Object.keys(ENEMY_GIFT_DEFS).forEach(k => {
+    enemyGiftSprites[k] = drawEnemyGiftSprite(k);
+  });
+  const santaGiftSprites = SANTA_WEAPONS.map(w => drawSantaGiftSprite(w));
+  const decorSprites = createDecorSprites();
+
+  // =========================================================================
+  // 5. 3 RUČNĚ NAVRŽENÁ PATRA (24×24 S BFS KONTROLOU PRŮCHODNOSTI)
+  // =========================================================================
+  function buildLevelGrid(rooms, doors, outerWall) {
+    const grid = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(outerWall));
+    for (const r of rooms) {
+      for (let y = r.y1; y <= r.y2; y++) {
+        for (let x = r.x1; x <= r.x2; x++) {
+          if (x > 0 && y > 0 && x < MAP_SIZE - 1 && y < MAP_SIZE - 1) grid[y][x] = 0;
+        }
+      }
+      const wt = r.wall || outerWall;
+      for (let x = r.x1 - 1; x <= r.x2 + 1; x++) {
+        if (r.y1 - 1 > 0 && grid[r.y1 - 1][x] !== 0) grid[r.y1 - 1][x] = wt;
+        if (r.y2 + 1 < MAP_SIZE - 1 && grid[r.y2 + 1][x] !== 0) grid[r.y2 + 1][x] = wt;
+      }
+      for (let y = r.y1 - 1; y <= r.y2 + 1; y++) {
+        if (r.x1 - 1 > 0 && grid[y][r.x1 - 1] !== 0) grid[y][r.x1 - 1] = wt;
+        if (r.x2 + 1 < MAP_SIZE - 1 && grid[y][r.x2 + 1] !== 0) grid[y][r.x2 + 1] = wt;
+      }
+    }
+    for (const d of doors) {
+      for (let y = d.y1; y <= d.y2; y++) {
+        for (let x = d.x1; x <= d.x2; x++) grid[y][x] = 0;
+      }
+    }
+    for (let i = 0; i < MAP_SIZE; i++) {
+      grid[0][i] = outerWall; grid[MAP_SIZE - 1][i] = outerWall;
+      grid[i][0] = outerWall; grid[i][MAP_SIZE - 1] = outerWall;
+    }
+    return grid;
+  }
+
+  function ensureConnectivity(grid, startX, startY, elfCoords) {
+    const sx = Math.max(1, Math.min(MAP_SIZE - 2, Math.floor(startX)));
+    const sy = Math.max(1, Math.min(MAP_SIZE - 2, Math.floor(startY)));
+    grid[sy][sx] = 0;
+    elfCoords.forEach(e => { grid[Math.floor(e.y)][Math.floor(e.x)] = 0; });
+
+    const vis = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(false));
+    const q = [[sx, sy]];
+    vis[sy][sx] = true;
+    while (q.length > 0) {
+      const [cx, cy] = q.shift();
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx > 0 && ny > 0 && nx < MAP_SIZE - 1 && ny < MAP_SIZE - 1 && !vis[ny][nx] && grid[ny][nx] === 0) {
+          vis[ny][nx] = true;
+          q.push([nx, ny]);
+        }
+      }
+    }
+    for (const e of elfCoords) {
+      let tx = Math.floor(e.x), ty = Math.floor(e.y);
+      if (!vis[ty][tx]) {
+        while (tx !== sx) { grid[ty][tx] = 0; tx += tx < sx ? 1 : -1; }
+        while (ty !== sy) { grid[ty][tx] = 0; ty += ty < sy ? 1 : -1; }
+      }
+    }
+  }
+
+  const LEVELS = [
+    {
+      name: 'Stará dílna',
+      ceilTop: '#0b101d', ceilBot: '#211622', floorTop: '#1c100a', floorBot: '#57331e',
+      start: { x: 2.5, y: 2.5, angle: 0.45 }, outerWall: 1, baseCd: 2.15, baseSpd: 3.0,
+      rooms: [
+        { name: 'Vstupní síň', x1: 1, y1: 1, x2: 7, y2: 7, wall: 1 },
+        { name: 'Truhlárna', x1: 9, y1: 1, x2: 15, y2: 7, wall: 2 },
+        { name: 'Balírna', x1: 17, y1: 1, x2: 22, y2: 7, wall: 3 },
+        { name: 'Cukrárna', x1: 1, y1: 9, x2: 7, y2: 15, wall: 1 },
+        { name: 'Dílna vláčků', x1: 9, y1: 9, x2: 15, y2: 15, wall: 7 },
+        { name: 'Sklad stuh', x1: 17, y1: 9, x2: 22, y2: 15, wall: 3 },
+        { name: 'Krbová hala', x1: 1, y1: 17, x2: 22, y2: 22, wall: 6 }
+      ],
+      doors: [
+        { x1: 8, y1: 3, x2: 8, y2: 4 }, { x1: 16, y1: 3, x2: 16, y2: 4 },
+        { x1: 3, y1: 8, x2: 4, y2: 8 }, { x1: 11, y1: 8, x2: 12, y2: 8 }, { x1: 19, y1: 8, x2: 20, y2: 8 },
+        { x1: 8, y1: 11, x2: 8, y2: 12 }, { x1: 16, y1: 11, x2: 16, y2: 12 },
+        { x1: 3, y1: 16, x2: 4, y2: 16 }, { x1: 11, y1: 16, x2: 12, y2: 16 }, { x1: 19, y1: 16, x2: 20, y2: 16 }
+      ],
+      elves: [
+        { x: 5.8, y: 5.2, type: 'apprentice' }, { x: 11.5, y: 4.5, type: 'baker' },
+        { x: 14.0, y: 3.0, type: 'apprentice' }, { x: 19.5, y: 4.5, type: 'sprinter' },
+        { x: 4.5, y: 12.5, type: 'baker' }, { x: 11.5, y: 12.5, type: 'snow_engineer' },
+        { x: 14.0, y: 10.8, type: 'apprentice' }, { x: 19.5, y: 12.5, type: 'sprinter' },
+        { x: 6.5, y: 19.5, type: 'snow_engineer' }, { x: 16.5, y: 19.5, type: 'baker' }
+      ],
+      decor: [
+        { x: 1.8, y: 6.2, type: 'tree' }, { x: 14.2, y: 1.8, type: 'fireplace' },
+        { x: 21.2, y: 1.8, type: 'gifts' }, { x: 1.8, y: 14.2, type: 'snowman' },
+        { x: 10.2, y: 10.2, type: 'tree' }, { x: 11.5, y: 21.2, type: 'fireplace' }
+      ]
+    },
+    {
+      name: 'Mrazivé křídlo',
+      ceilTop: '#061121', ceilBot: '#13273d', floorTop: '#102030', floorBot: '#2d4b63',
+      start: { x: 2.5, y: 2.5, angle: 0.45 }, outerWall: 4, baseCd: 1.85, baseSpd: 3.3,
+      rooms: [
+        { name: 'Ledová předsíň', x1: 1, y1: 1, x2: 7, y2: 7, wall: 4 },
+        { name: 'Křišťálový sál', x1: 9, y1: 1, x2: 15, y2: 7, wall: 5 },
+        { name: 'Stáj sobů', x1: 17, y1: 1, x2: 22, y2: 7, wall: 2 },
+        { name: 'Dílna saní', x1: 1, y1: 9, x2: 7, y2: 15, wall: 3 },
+        { name: 'Mrazivá galerie', x1: 9, y1: 9, x2: 15, y2: 15, wall: 4 },
+        { name: 'Sklad sněhu', x1: 17, y1: 9, x2: 22, y2: 15, wall: 7 },
+        { name: 'Zvonička', x1: 1, y1: 17, x2: 11, y2: 22, wall: 6 },
+        { name: 'Chodba rampouchů', x1: 13, y1: 17, x2: 22, y2: 22, wall: 4 }
+      ],
+      doors: [
+        { x1: 8, y1: 3, x2: 8, y2: 4 }, { x1: 16, y1: 3, x2: 16, y2: 4 },
+        { x1: 3, y1: 8, x2: 4, y2: 8 }, { x1: 11, y1: 8, x2: 12, y2: 8 }, { x1: 19, y1: 8, x2: 20, y2: 8 },
+        { x1: 8, y1: 11, x2: 8, y2: 12 }, { x1: 16, y1: 11, x2: 16, y2: 12 },
+        { x1: 4, y1: 16, x2: 5, y2: 16 }, { x1: 12, y1: 19, x2: 12, y2: 20 }, { x1: 17, y1: 16, x2: 18, y2: 16 }
+      ],
+      elves: [
+        { x: 5.8, y: 5.2, type: 'snow_engineer' }, { x: 11.5, y: 3.5, type: 'foreman' },
+        { x: 13.8, y: 5.5, type: 'juggler' }, { x: 19.5, y: 4.5, type: 'sprinter' },
+        { x: 4.5, y: 12.0, type: 'bell_mage', hp: 1 }, { x: 11.5, y: 11.5, type: 'baker' },
+        { x: 13.8, y: 13.5, type: 'juggler' }, { x: 19.5, y: 12.0, type: 'snow_engineer' },
+        { x: 4.0, y: 19.5, type: 'bell_mage', hp: 1 }, { x: 8.5, y: 19.5, type: 'foreman' },
+        { x: 15.5, y: 18.5, type: 'apprentice' }, { x: 18.5, y: 20.0, type: 'sprinter' },
+        { x: 20.5, y: 18.5, type: 'baker' }
+      ],
+      decor: [
+        { x: 1.8, y: 6.2, type: 'snowman' }, { x: 21.2, y: 1.8, type: 'tree' },
+        { x: 1.8, y: 14.2, type: 'gifts' }, { x: 10.0, y: 10.0, type: 'fireplace' },
+        { x: 2.0, y: 21.0, type: 'tree' }, { x: 21.0, y: 21.0, type: 'snowman' }
+      ]
+    },
+    {
+      name: 'Velký palác Severu',
+      ceilTop: '#11091c', ceilBot: '#291625', floorTop: '#1c0f09', floorBot: '#5c361c',
+      start: { x: 2.5, y: 2.5, angle: 0.45 }, outerWall: 5, baseCd: 1.62, baseSpd: 3.5,
+      rooms: [
+        { name: 'Královská hala', x1: 1, y1: 1, x2: 7, y2: 7, wall: 5 },
+        { name: 'Trůnní sál', x1: 9, y1: 1, x2: 15, y2: 7, wall: 6 },
+        { name: 'Archiv dopisů', x1: 17, y1: 1, x2: 22, y2: 7, wall: 3 },
+        { name: 'Zlatá balírna', x1: 1, y1: 9, x2: 7, y2: 15, wall: 1 },
+        { name: 'Komnata hvězd', x1: 9, y1: 9, x2: 15, y2: 15, wall: 7 },
+        { name: 'Síň mistrů', x1: 17, y1: 9, x2: 22, y2: 15, wall: 6 },
+        { name: 'Polární záře', x1: 1, y1: 17, x2: 11, y2: 22, wall: 4 },
+        { name: 'Pokladnice', x1: 13, y1: 17, x2: 22, y2: 22, wall: 5 }
+      ],
+      doors: [
+        { x1: 8, y1: 3, x2: 8, y2: 4 }, { x1: 16, y1: 3, x2: 16, y2: 4 },
+        { x1: 3, y1: 8, x2: 4, y2: 8 }, { x1: 11, y1: 8, x2: 12, y2: 8 }, { x1: 19, y1: 8, x2: 20, y2: 8 },
+        { x1: 8, y1: 11, x2: 8, y2: 12 }, { x1: 16, y1: 11, x2: 16, y2: 12 },
+        { x1: 5, y1: 16, x2: 6, y2: 16 }, { x1: 12, y1: 19, x2: 12, y2: 20 }, { x1: 17, y1: 16, x2: 18, y2: 16 }
+      ],
+      elves: [
+        { x: 5.8, y: 5.2, type: 'apprentice' }, { x: 11.0, y: 3.0, type: 'foreman' },
+        { x: 13.8, y: 5.5, type: 'bell_mage', hp: 2 }, { x: 19.5, y: 3.0, type: 'juggler' },
+        { x: 19.5, y: 6.0, type: 'sprinter' }, { x: 3.5, y: 11.0, type: 'baker' },
+        { x: 5.5, y: 13.5, type: 'snow_engineer' }, { x: 11.5, y: 11.5, type: 'bell_mage', hp: 2 },
+        { x: 13.8, y: 13.5, type: 'juggler' }, { x: 19.5, y: 12.0, type: 'foreman' },
+        { x: 3.5, y: 19.5, type: 'snow_engineer' }, { x: 8.5, y: 19.5, type: 'sprinter' },
+        { x: 15.5, y: 18.5, type: 'baker' }, { x: 18.5, y: 19.5, type: 'arch_elf' },
+        { x: 21.0, y: 18.5, type: 'apprentice' }, { x: 21.0, y: 21.0, type: 'juggler' }
+      ],
+      decor: [
+        { x: 1.8, y: 6.2, type: 'tree' }, { x: 14.2, y: 1.8, type: 'fireplace' },
+        { x: 21.2, y: 1.8, type: 'gifts' }, { x: 1.8, y: 14.2, type: 'snowman' },
+        { x: 10.0, y: 10.0, type: 'gifts' }, { x: 21.0, y: 21.0, type: 'tree' }
+      ]
+    }
+  ];
+
+  // =========================================================================
+  // 6. OBJECT POOLS & HERNÍ STAV
+  // =========================================================================
+  const enemyGiftPool = Array.from({ length: MAX_ENEMY_GIFTS }, () => ({
+    active: false, x: 0, y: 0, vx: 0, vy: 0, baseAngle: 0, speed: 0,
+    life: 0, maxLife: 0, type: 'box', ownerIdx: -1, grazed: false,
+    bouncesLeft: 0, phase: 0, canSplit: false, splitTimer: 0
+  }));
+
+  const playerGiftPool = Array.from({ length: MAX_PLAYER_GIFTS }, () => ({
+    active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, weaponIdx: 0, power: 1
+  }));
+
+  const particlePool = Array.from({ length: MAX_PARTICLES }, () => ({
+    active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, color: '#fff'
+  }));
+
+  const floatingTextPool = Array.from({ length: MAX_FLOATING_TEXTS }, () => ({
+    active: false, x: 0, y: 0, z: 0, text: '', life: 0, maxLife: 1, color: '#ffe55c'
+  }));
+
+  let gameState = 'TITLE'; // TITLE | PLAYING | PAUSED | CATALOG | LEVEL_CLEAR | GAMEOVER | VICTORY
+  let prevStateBeforeCatalog = 'TITLE';
+  let currentDifficulty = 'normal';
+  let currentLevelIdx = 0;
+  let currentWeaponIdx = 0;
+  const weaponCooldowns = [0, 0, 0, 0, 0];
+
+  let worldMap = [];
+  let explored = [];
+  let currentRooms = [];
+  let currentDecor = [];
+
+  let posX = 2.5, posY = 2.5;
+  let dirX = 1, dirY = 0;
+  let planeX = 0, planeY = CAMERA_PLANE_LEN;
+  let baseAngle = 0.45;
+
+  let elapsedTime = 0;
+  let totalDeliveredAll = 0;
+  let deliveredCount = 0;
+  let totalElves = 0;
+  let receivedGifts = 0;
+  let grazeCount = 0;
+  let score = 0;
+  let combo = 1;
+  let maxCombo = 1;
+  let comboTimer = 0;
+  const seenElfTypes = new Set();
+
+  let invulnTimer = 0;
+  let hitShake = 0;
+  let santaHitFlashTimer = 0;
+  let dashTimer = 0;
+  let dashCooldown = 0;
+  let dashDirX = 0, dashDirY = 0;
+
+  let showBigMap = false;
+  let elves = [];
+  let animTime = 0;
+  let walkBob = 0;
+  let throwAnim = 0;
+  let holdThrow = false;
+  let santaMood = 'normal';
+  let santaMoodTimer = 0;
+  let santaLookDir = 0;
+  let toastTimer = null;
+
+  const keys = {};
+  let dragging = false;
+  let lastMouseX = 0;
+
+  function getDiff() { return DIFFICULTIES[currentDifficulty] || DIFFICULTIES.normal; }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${Math.floor(s / 60)}:${s % 60 < 10 ? '0' : ''}${s % 60}`;
+  }
+
+  function showToast(text, cls = '', dur = 1600) {
+    ui.toast.textContent = text;
+    ui.toast.className = cls ? `${cls} show` : 'show';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => ui.toast.classList.remove('show'), dur);
+  }
+
+  function setCameraAngle(rad) {
+    dirX = Math.cos(rad); dirY = Math.sin(rad);
+    planeX = -dirY * CAMERA_PLANE_LEN; planeY = dirX * CAMERA_PLANE_LEN;
+  }
+
+  function rotateCamera(delta) {
+    const c = Math.cos(delta), s = Math.sin(delta);
+    const odx = dirX; dirX = dirX * c - dirY * s; dirY = odx * s + dirY * c;
+    const opx = planeX; planeX = planeX * c - planeY * s; planeY = opx * s + planeY * c;
+  }
+
+  function isWallAt(x, y) {
+    const mx = Math.floor(x), my = Math.floor(y);
+    if (mx < 0 || my < 0 || mx >= MAP_SIZE || my >= MAP_SIZE) return true;
+    return worldMap[my][mx] !== 0;
+  }
+
+  function canStand(x, y) {
+    const r = PLAYER_WALL_RADIUS;
+    return !isWallAt(x - r, y - r) && !isWallAt(x + r, y - r) && !isWallAt(x - r, y + r) && !isWallAt(x + r, y + r);
+  }
+
+  function hasLineOfSight(x1, y1, x2, y2) {
+    const d = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(2, Math.ceil(d * 6));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (isWallAt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) return false;
+    }
+    return true;
+  }
+
+  function findRoomName(x, y) {
+    for (const r of currentRooms) {
+      if (x >= r.x1 && x <= r.x2 + 1 && y >= r.y1 && y <= r.y2 + 1) return r.name;
+    }
+    return 'Průchod';
+  }
+
+  function markExplored(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    for (let dy = -3; dy <= 3; dy++) {
+      for (let dx = -3; dx <= 3; dx++) {
+        const nx = ix + dx, ny = iy + dy;
+        if (nx >= 0 && ny >= 0 && nx < MAP_SIZE && ny < MAP_SIZE) explored[ny][nx] = true;
+      }
+    }
+  }
+
+  // Spawner nepřátelského dárku s pevným limitem poolu
+  function spawnEnemyGift(x, y, angle, speed, type, ownerIdx, canSplit = false) {
+    for (let i = 0; i < MAX_ENEMY_GIFTS; i++) {
+      const g = enemyGiftPool[i];
+      if (!g.active) {
+        g.active = true;
+        g.x = x; g.y = y;
+        g.baseAngle = angle;
+        g.speed = speed;
+        g.vx = Math.cos(angle) * speed;
+        g.vy = Math.sin(angle) * speed;
+        g.type = type;
+        g.ownerIdx = ownerIdx;
+        g.grazed = false;
+        g.bouncesLeft = type === 'ice' ? 1 : 0;
+        g.phase = Math.random() * Math.PI * 2;
+        g.maxLife = type === 'mega' ? 4.2 : 5.2;
+        g.life = g.maxLife;
+        g.canSplit = canSplit && (type === 'split' || type === 'mega');
+        g.splitTimer = type === 'mega' ? 1.55 : 0.95;
+        return;
+      }
+    }
+  }
+
+  function spawnPlayerGift(x, y, angle, speed, weaponIdx, power) {
+    for (let i = 0; i < MAX_PLAYER_GIFTS; i++) {
+      const p = playerGiftPool[i];
+      if (!p.active) {
+        p.active = true;
+        p.x = x; p.y = y;
+        p.vx = Math.cos(angle) * speed;
+        p.vy = Math.sin(angle) * speed;
+        p.life = weaponIdx === 2 ? 2.4 : 1.7;
+        p.weaponIdx = weaponIdx;
+        p.power = power;
+        return;
+      }
+    }
+  }
+
+  function spawnParticles(x, y, count, palette, zStart = 0.26) {
+    let n = 0;
+    for (let i = 0; i < MAX_PARTICLES && n < count; i++) {
+      const pt = particlePool[i];
+      if (!pt.active) {
+        const a = Math.random() * Math.PI * 2, spd = 0.7 + Math.random() * 2.4;
+        pt.active = true; pt.x = x; pt.y = y; pt.z = zStart + Math.random() * 0.2;
+        pt.vx = Math.cos(a) * spd; pt.vy = Math.sin(a) * spd; pt.vz = 0.8 + Math.random() * 1.9;
+        pt.life = 0.35 + Math.random() * 0.35;
+        pt.color = palette[n % palette.length];
+        n++;
+      }
+    }
+  }
+
+  function spawnFloatingText(x, y, z, text, color = '#ffe55c') {
+    for (let i = 0; i < MAX_FLOATING_TEXTS; i++) {
+      const ft = floatingTextPool[i];
+      if (!ft.active) {
+        ft.active = true; ft.x = x; ft.y = y; ft.z = z;
+        ft.text = text; ft.color = color; ft.maxLife = 0.9; ft.life = 0.9;
+        return;
+      }
+    }
+  }
+
+  function clearPools() {
+    enemyGiftPool.forEach(g => g.active = false);
+    playerGiftPool.forEach(p => p.active = false);
+    particlePool.forEach(pt => pt.active = false);
+    floatingTextPool.forEach(ft => ft.active = false);
+  }
+
+  function loadLevel(idx, keepRun = false) {
+    currentLevelIdx = idx;
+    const def = LEVELS[idx];
+    worldMap = buildLevelGrid(def.rooms, def.doors, def.outerWall);
+    ensureConnectivity(worldMap, def.start.x, def.start.y, def.elves);
+    explored = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(false));
+    currentRooms = def.rooms;
+    currentDecor = def.decor;
+
+    posX = def.start.x; posY = def.start.y;
+    baseAngle = def.start.angle;
+    setCameraAngle(baseAngle);
+
+    if (!keepRun) {
+      elapsedTime = 0; totalDeliveredAll = 0; grazeCount = 0;
+      score = 0; combo = 1; maxCombo = 1; comboTimer = 0; seenElfTypes.clear();
+    }
+    deliveredCount = 0; receivedGifts = 0; invulnTimer = 0;
+    hitShake = 0; santaHitFlashTimer = 0; dashTimer = 0; dashCooldown = 0;
+    weaponCooldowns.fill(0);
+    clearPools();
+
+    elves = def.elves.map((e, i) => {
+      const ed = ELF_DEFS[e.type];
+      const maxHp = e.hp || ed.hp;
+      seenElfTypes.add(e.type);
+      return {
+        idx: i, x: e.x, y: e.y, type: e.type,
+        hp: maxHp, maxHp,
+        state: 'waiting', celebrateTimer: 0, flashTimer: 0,
+        phase: Math.random() * Math.PI * 2,
+        cooldown: 0.55 + i * 0.22,
+        windupTimer: 0,
+        moveTimer: 0.8 + Math.random(),
+        moveVx: 0, moveVy: 0,
+        streamActive: false, streamPattern: '', streamLeft: 0, streamTimer: 0, streamAngle: 0, streamStep: 0
+      };
+    });
+    totalElves = elves.length;
+
+    markExplored(posX, posY);
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 7. VZORCE ÚTOKŮ PRO VŠECH 8 TYPŮ ELFŮ
+  // =========================================================================
+  function maybeBonus() { return Math.random() < 0.06; }
+
+  function triggerElfAttack(elf, aim) {
+    const diff = getDiff();
+    const lvl = LEVELS[currentLevelIdx];
+    const spd = lvl.baseSpd * diff.spdMult;
+    const dm = diff.densMult;
+    const enraged = elf.hp < elf.maxHp ? 1.25 : 1.0;
+
+    if (elf.type === 'apprentice') {
+      const n = Math.max(3, Math.round(5 * dm));
+      for (let i = 0; i < n; i++) {
+        const t = n === 1 ? 0 : i / (n - 1) - 0.5;
+        spawnEnemyGift(elf.x, elf.y, aim + t * 0.9, spd, maybeBonus() ? 'golden_bonus' : 'box', elf.idx);
+      }
+      sfx.playBurst();
+    } else if (elf.type === 'baker') {
+      elf.streamActive = true; elf.streamPattern = 'spiral';
+      elf.streamLeft = Math.max(8, Math.round(12 * dm)); elf.streamTimer = 0; elf.streamAngle = aim; elf.streamStep = 0;
+    } else if (elf.type === 'sprinter') {
+      elf.streamActive = true; elf.streamPattern = 'burst';
+      elf.streamLeft = Math.max(3, Math.round(4 * dm)); elf.streamTimer = 0; elf.streamAngle = aim; elf.streamStep = 0;
+    } else if (elf.type === 'snow_engineer') {
+      const n = Math.max(3, Math.round(4 * dm));
+      for (let i = 0; i < n; i++) {
+        const t = n === 1 ? 0 : i / (n - 1) - 0.5;
+        spawnEnemyGift(elf.x, elf.y, aim + t * 0.85, spd * 0.92, maybeBonus() ? 'golden_bonus' : 'ice', elf.idx);
+      }
+      sfx.playBurst();
+    } else if (elf.type === 'foreman') {
+      elf.streamActive = true; elf.streamPattern = enraged > 1 ? 'helix' : 'ring';
+      elf.streamLeft = enraged > 1 ? 7 : 1; elf.streamTimer = 0; elf.streamAngle = aim; elf.streamStep = 0;
+    } else if (elf.type === 'bell_mage') {
+      spawnEnemyGift(elf.x, elf.y, aim - 0.25, spd * 0.78, 'split', elf.idx, true);
+      spawnEnemyGift(elf.x, elf.y, aim + 0.25, spd * 0.78, 'split', elf.idx, true);
+      if (maybeBonus()) spawnEnemyGift(elf.x, elf.y, aim, spd * 0.75, 'golden_bonus', elf.idx);
+      sfx.playBurst();
+    } else if (elf.type === 'juggler') {
+      elf.streamActive = true; elf.streamPattern = 'checker';
+      elf.streamLeft = 2; elf.streamTimer = 0; elf.streamAngle = aim; elf.streamStep = 0;
+    } else if (elf.type === 'arch_elf') {
+      const r = Math.random();
+      if (r < 0.35) {
+        spawnEnemyGift(elf.x, elf.y, aim, spd * 0.65, 'mega', elf.idx, true);
+        spawnEnemyGift(elf.x, elf.y, aim - 0.5, spd * 0.85, 'split', elf.idx, true);
+        spawnEnemyGift(elf.x, elf.y, aim + 0.5, spd * 0.85, 'split', elf.idx, true);
+        sfx.playBurst();
+      } else if (r < 0.68) {
+        elf.streamActive = true; elf.streamPattern = 'helix';
+        elf.streamLeft = 9; elf.streamTimer = 0; elf.streamAngle = aim; elf.streamStep = 0;
+      } else {
+        const n = Math.max(10, Math.round(14 * dm));
+        for (let i = 0; i < n; i++) {
+          spawnEnemyGift(elf.x, elf.y, aim + (i / n) * Math.PI * 2, spd * 0.82, maybeBonus() ? 'golden_bonus' : (i % 2 ? 'box' : 'ice'), elf.idx);
+        }
+        sfx.playBurst();
+      }
+    }
+  }
+
+  function updateElfStream(elf, dt) {
+    elf.streamTimer -= dt;
+    if (elf.streamTimer > 0) return;
+    const diff = getDiff();
+    const lvl = LEVELS[currentLevelIdx];
+    const spd = lvl.baseSpd * diff.spdMult;
+    const dm = diff.densMult;
+
+    if (elf.streamPattern === 'spiral') {
+      spawnEnemyGift(elf.x, elf.y, elf.streamAngle, spd * 0.9, maybeBonus() ? 'golden_bonus' : 'candy', elf.idx);
+      elf.streamAngle += 0.45; elf.streamLeft--; elf.streamTimer = 0.09;
+      if (elf.streamLeft % 3 === 0) sfx.playBurst();
+    } else if (elf.streamPattern === 'burst') {
+      const a = Math.atan2(posY - elf.y, posX - elf.x);
+      spawnEnemyGift(elf.x, elf.y, a, spd * 1.28, maybeBonus() ? 'golden_bonus' : 'tube', elf.idx);
+      elf.streamLeft--; elf.streamTimer = 0.14; sfx.playBurst();
+    } else if (elf.streamPattern === 'ring') {
+      const n = Math.max(10, Math.round(13 * dm));
+      for (let i = 0; i < n; i++) {
+        spawnEnemyGift(elf.x, elf.y, elf.streamAngle + (i / n) * Math.PI * 2, spd * 0.85, maybeBonus() ? 'golden_bonus' : 'box', elf.idx);
+      }
+      elf.streamLeft = 0; sfx.playBurst();
+    } else if (elf.streamPattern === 'helix') {
+      spawnEnemyGift(elf.x, elf.y, elf.streamAngle + elf.streamStep * 0.36, spd * 0.92, 'box', elf.idx);
+      spawnEnemyGift(elf.x, elf.y, elf.streamAngle - elf.streamStep * 0.36, spd * 0.92, maybeBonus() ? 'golden_bonus' : 'candy', elf.idx);
+      elf.streamStep++; elf.streamLeft--; elf.streamTimer = 0.11;
+      if (elf.streamStep % 2 === 0) sfx.playBurst();
+    } else if (elf.streamPattern === 'checker') {
+      const n = Math.max(8, Math.round(10 * dm));
+      const off = elf.streamStep % 2 === 0 ? 0 : Math.PI / n;
+      for (let i = 0; i < n; i++) {
+        spawnEnemyGift(elf.x, elf.y, elf.streamAngle + (i / n) * Math.PI * 2 + off, spd * 0.84, maybeBonus() ? 'golden_bonus' : 'spring', elf.idx);
+      }
+      elf.streamStep++; elf.streamLeft--; elf.streamTimer = 0.36; sfx.playBurst();
+    }
+
+    if (elf.streamLeft <= 0) {
+      elf.streamActive = false;
+      const enraged = elf.hp < elf.maxHp ? 0.72 : 1.0;
+      elf.cooldown = lvl.baseCd * diff.cdMult * enraged * (0.85 + Math.random() * 0.3);
+    }
+  }
+
+  // =========================================================================
+  // 8. AKCE HRÁČE: 5 SANTOVÝCH DÁRKŮ, DASH, GRAZE, ZÁSAH ELFA
+  // =========================================================================
+  function selectWeapon(idx) {
+    currentWeaponIdx = ((idx % SANTA_WEAPONS.length) + SANTA_WEAPONS.length) % SANTA_WEAPONS.length;
+    ui.wSlots.forEach((el, i) => el.classList.toggle('active', i === currentWeaponIdx));
+  }
+
+  function throwGift() {
+    if (gameState !== 'PLAYING' || weaponCooldowns[currentWeaponIdx] > 0) return;
+    const w = SANTA_WEAPONS[currentWeaponIdx];
+    weaponCooldowns[currentWeaponIdx] = w.cd;
+    throwAnim = 1.0;
+    santaMood = 'focus'; santaMoodTimer = 0.25;
+    sfx.playThrow(currentWeaponIdx);
+
+    let aimAngle = Math.atan2(dirY, dirX);
+    let bestDot = Math.cos((10 * Math.PI) / 180);
+    for (const elf of elves) {
+      if (elf.state !== 'waiting') continue;
+      const dx = elf.x - posX, dy = elf.y - posY;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.2 && d < 12) {
+        const dot = (dx / d) * dirX + (dy / d) * dirY;
+        if (dot > bestDot) { bestDot = dot; aimAngle = Math.atan2(dy, dx); }
+      }
+    }
+
+    const sx = posX + Math.cos(aimAngle) * 0.24, sy = posY + Math.sin(aimAngle) * 0.24;
+    if (w.id === 'triple') {
+      [-0.18, 0, 0.18].forEach(off => spawnPlayerGift(sx, sy, aimAngle + off, w.speed, currentWeaponIdx, 1));
+    } else {
+      spawnPlayerGift(sx, sy, aimAngle, w.speed, currentWeaponIdx, w.power);
+    }
+  }
+
+  function tryDash() {
+    if (gameState !== 'PLAYING' || dashCooldown > 0 || dashTimer > 0) return;
+    let mx = 0, my = 0;
+    if (keys['w'] || keys['arrowup']) { mx += dirX; my += dirY; }
+    if (keys['s'] || keys['arrowdown']) { mx -= dirX; my -= dirY; }
+    if (keys['a']) { mx += dirY; my -= dirX; }
+    if (keys['d']) { mx -= dirY; my += dirX; }
+    if (mx === 0 && my === 0) { mx = dirX; my = dirY; }
+    const l = Math.hypot(mx, my) || 1;
+    dashDirX = mx / l; dashDirY = my / l;
+    dashTimer = 0.24; dashCooldown = 1.0;
+    invulnTimer = Math.max(invulnTimer, 0.32);
+    sfx.playDash();
+    spawnParticles(posX, posY, 10, ['#67e8f9', '#ffffff'], 0.2);
+  }
+
+  function hitElf(elf, power = 1) {
+    if (elf.state !== 'waiting') return;
+    elf.hp = Math.max(0, elf.hp - power);
+    elf.flashTimer = 0.25;
+
+    if (elf.hp > 0) {
+      sfx.playBounce();
+      spawnParticles(elf.x, elf.y, 12, ['#fde047', '#ffffff']);
+      spawnFloatingText(elf.x, elf.y, 0.7, `${elf.maxHp - elf.hp}/${elf.maxHp} 🎁`, '#fde047');
+      return;
+    }
+
+    elf.state = 'celebrating';
+    elf.celebrateTimer = 0.85;
+    elf.windupTimer = 0;
+    elf.streamActive = false;
+
+    deliveredCount++; totalDeliveredAll++;
+    combo = Math.min(20, combo + 1);
+    maxCombo = Math.max(maxCombo, combo);
+    comboTimer = 5.0;
+    score += 300 * combo;
+    santaMood = 'happy'; santaMoodTimer = 0.9;
+
+    // Přeměna střel tohoto elfa na zlaté konfety
+    for (let i = 0; i < MAX_ENEMY_GIFTS; i++) {
+      const g = enemyGiftPool[i];
+      if (g.active && g.ownerIdx === elf.idx && g.type !== 'golden_bonus') {
+        g.active = false;
+        spawnParticles(g.x, g.y, 3, ['#fde047', '#fff'], 0.3);
+      }
+    }
+
+    sfx.playElfHappy();
+    spawnParticles(elf.x, elf.y, 22, ['#ffe047', '#4ade80', '#ff4d4d', '#ffffff']);
+    spawnFloatingText(elf.x, elf.y, 0.75, '+1 🎁 Díky!', '#ffe55c');
+    showToast(`${ELF_DEFS[elf.type].name} má dárek! (${deliveredCount}/${totalElves})`);
+  }
+
+  function catchGoldenBonus(g) {
+    g.active = false;
+    if (receivedGifts > 0) receivedGifts--;
+    dashCooldown = 0;
+    score += 250;
+    santaMood = 'gold'; santaMoodTimer = 0.8;
+    sfx.playGoldBonus();
+    spawnParticles(g.x, g.y, 16, ['#fde047', '#fef9c3', '#ffffff'], 0.32);
+    ui.goldFlash.style.opacity = '0.9';
+    setTimeout(() => ui.goldFlash.style.opacity = '0', 220);
+    showToast('Zlatý bonus! -1 dárek & +250 bodů!', 'gold', 1900);
+  }
+
+  function playerReceiveGift() {
+    if (invulnTimer > 0 || gameState !== 'PLAYING') return;
+    receivedGifts++;
+    combo = 1;
+    invulnTimer = 1.2;
+    hitShake = 0.28;
+    santaHitFlashTimer = 0.45;
+    sfx.playPlayerHit();
+
+    for (let i = 0; i < MAX_ENEMY_GIFTS; i++) {
+      const g = enemyGiftPool[i];
+      if (g.active && Math.hypot(g.x - posX, g.y - posY) <= 2.3) {
+        g.active = false;
+        spawnParticles(g.x, g.y, 3, ['#f0abfc', '#67e8f9'], 0.3);
+      }
+    }
+
+    ui.hitFlash.style.opacity = '1';
+    setTimeout(() => ui.hitFlash.style.opacity = '0', 220);
+    showToast(`Dostal jsi dárek od elfa! (${receivedGifts}/5)`, 'warn', 1800);
+    updateHUD();
+
+    if (receivedGifts >= MAX_RECEIVED_GIFTS) triggerGameOver();
+  }
+
+  function drawBuriedSanta() {
+    const g = buriedCtx;
+    g.clearRect(0, 0, 64, 64);
+    g.fillStyle = '#1d1230'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#dc2626'; g.fillRect(22, 8, 20, 10);
+    g.fillStyle = '#ffffff'; g.fillRect(20, 16, 24, 4);
+    g.fillStyle = '#f8c8a2'; g.fillRect(22, 20, 20, 8);
+    g.fillStyle = '#1b1411'; g.fillRect(26, 22, 3, 3); g.fillRect(35, 22, 3, 3);
+    [[4,34,22,26,'#a21caf','#67e8f9'],[36,36,24,24,'#2563eb','#fde047'],[16,28,30,20,'#d92626','#fde047'],[10,44,28,18,'#16a34a','#f0abfc']].forEach(([x,y,w,h,bg,r]) => {
+      g.fillStyle = bg; g.fillRect(x, y, w, h);
+      g.fillStyle = r; g.fillRect(x + Math.floor(w/2)-2, y, 4, h); g.fillRect(x, y + Math.floor(h/2)-2, w, 4);
+    });
+  }
+
+  function triggerGameOver() {
+    gameState = 'GAMEOVER';
+    sfx.playGameOver();
+    if (document.pointerLockElement === gameCanvas) try { document.exitPointerLock(); } catch (e) {}
+    drawBuriedSanta();
+    ui.goLevel.textContent = `${currentLevelIdx + 1}/${LEVELS.length}`;
+    ui.goDelivered.textContent = totalDeliveredAll;
+    ui.goGraze.textContent = grazeCount;
+    ui.goCombo.textContent = `x${maxCombo}`;
+    ui.goTypes.textContent = `${seenElfTypes.size}/8`;
+    ui.gameoverOverlay.classList.remove('hidden');
+  }
+
+  function checkLevelComplete() {
+    if (gameState !== 'PLAYING') return;
+    if (elves.every(e => e.state === 'despawned')) {
+      if (currentLevelIdx + 1 < LEVELS.length) {
+        gameState = 'LEVEL_CLEAR';
+        sfx.playLevelClear();
+        if (document.pointerLockElement === gameCanvas) try { document.exitPointerLock(); } catch (e) {}
+        ui.levelClearTitle.textContent = `Patro ${currentLevelIdx + 1} dokončeno!`;
+        ui.levelClearSub.textContent = `${LEVELS[currentLevelIdx].name} — všichni elfové mají dárek!`;
+        ui.lvlDelivered.textContent = `${deliveredCount}/${totalElves}`;
+        ui.lvlGraze.textContent = grazeCount;
+        ui.lvlScore.textContent = score;
+        ui.lvlTime.textContent = formatTime(elapsedTime);
+        ui.levelOverlay.classList.remove('hidden');
+      } else {
+        gameState = 'VICTORY';
+        sfx.playLevelClear();
+        if (document.pointerLockElement === gameCanvas) try { document.exitPointerLock(); } catch (e) {}
+        ui.vicDelivered.textContent = `${totalDeliveredAll}/${totalDeliveredAll}`;
+        ui.vicGraze.textContent = grazeCount;
+        ui.vicScore.textContent = score;
+        ui.vicTime.textContent = formatTime(elapsedTime);
+        ui.victoryOverlay.classList.remove('hidden');
+      }
+    }
+  }
+
+  // =========================================================================
+  // 9. AKTUALIZACE LOGIKY (UPDATE)
+  // =========================================================================
+  function updateElvesAndProjectiles(dt, isPreview) {
+    const diff = getDiff();
+    const lvl = LEVELS[currentLevelIdx];
+    let anyDespawn = false;
+
+    for (const elf of elves) {
+      if (elf.flashTimer > 0) elf.flashTimer -= dt;
+      if (elf.state === 'celebrating') {
+        elf.celebrateTimer -= dt;
+        if (elf.celebrateTimer <= 0) { elf.state = 'despawned'; anyDespawn = true; }
+        continue;
+      }
+      if (elf.state !== 'waiting') continue;
+
+      // Sprinter se aktivně pohybuje po místnosti
+      if (elf.type === 'sprinter') {
+        elf.moveTimer -= dt;
+        if (elf.moveTimer <= 0) {
+          elf.moveTimer = 1.1 + Math.random() * 0.8;
+          const a = Math.random() * Math.PI * 2;
+          elf.moveVx = Math.cos(a) * 1.4;
+          elf.moveVy = Math.sin(a) * 1.4;
+        }
+        const nx = elf.x + elf.moveVx * dt, ny = elf.y + elf.moveVy * dt;
+        if (!isWallAt(nx, elf.y)) elf.x = nx; else elf.moveVx *= -1;
+        if (!isWallAt(elf.x, ny)) elf.y = ny; else elf.moveVy *= -1;
+      }
+
+      if (elf.streamActive) { updateElfStream(elf, dt); continue; }
+      if (elf.windupTimer > 0) {
+        elf.windupTimer -= dt;
+        if (elf.windupTimer <= 0) {
+          const aim = Math.atan2(posY - elf.y, posX - elf.x);
+          triggerElfAttack(elf, aim);
+          if (!elf.streamActive) {
+            const enr = elf.hp < elf.maxHp ? 0.72 : 1.0;
+            elf.cooldown = lvl.baseCd * diff.cdMult * enr * (0.85 + Math.random() * 0.35);
+          }
+        }
+        continue;
+      }
+      elf.cooldown -= dt;
+      if (elf.cooldown <= 0) {
+        const dist = Math.hypot(posX - elf.x, posY - elf.y);
+        if (dist >= 1.2 && dist <= (isPreview ? 14 : 12.5) && (isPreview || hasLineOfSight(elf.x, elf.y, posX, posY))) {
+          elf.windupTimer = diff.windup;
+          if (!isPreview) sfx.playWarn();
+        } else elf.cooldown = 0.35;
+      }
+    }
+    if (anyDespawn && !isPreview) checkLevelComplete();
+
+    // Update nepřátelských dárků
+    for (let i = 0; i < MAX_ENEMY_GIFTS; i++) {
+      const g = enemyGiftPool[i];
+      if (!g.active) continue;
+      g.life -= dt;
+
+      // Specifické chování podle typu
+      if (g.type === 'candy') {
+        const perp = g.baseAngle + Math.PI / 2;
+        const wob = Math.sin(animTime * 9 + g.phase) * 1.4;
+        g.vx = Math.cos(g.baseAngle) * g.speed + Math.cos(perp) * wob;
+        g.vy = Math.sin(g.baseAngle) * g.speed + Math.sin(perp) * wob;
+      } else if (g.type === 'spring') {
+        const mult = 0.65 + Math.abs(Math.sin(animTime * 7 + g.phase)) * 0.9;
+        g.vx = Math.cos(g.baseAngle) * g.speed * mult;
+        g.vy = Math.sin(g.baseAngle) * g.speed * mult;
+      }
+
+      if (g.canSplit) {
+        g.splitTimer -= dt;
+        if (g.splitTimer <= 0) {
+          g.active = false;
+          if (g.type === 'split') {
+            sfx.playSplit();
+            for (let k = 0; k < 4; k++) spawnEnemyGift(g.x, g.y, (k * Math.PI) / 2 + 0.4, g.speed * 1.15, 'box', g.ownerIdx, false);
+          } else if (g.type === 'mega') {
+            sfx.playMegaBoom();
+            for (let k = 0; k < 8; k++) spawnEnemyGift(g.x, g.y, (k * Math.PI) / 4, g.speed * 1.35, 'box', g.ownerIdx, false);
+          }
+          spawnParticles(g.x, g.y, 10, ['#fde047', '#f0abfc', '#fff'], 0.3);
+          continue;
+        }
+      }
+
+      const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
+      if (isWallAt(nx, ny)) {
+        if (g.bouncesLeft > 0) {
+          g.bouncesLeft--;
+          if (isWallAt(nx, g.y)) { g.vx *= -1; g.baseAngle = Math.atan2(g.vy, g.vx); }
+          if (isWallAt(g.x, ny)) { g.vy *= -1; g.baseAngle = Math.atan2(g.vy, g.vx); }
+          sfx.playBounce();
+          spawnParticles(g.x, g.y, 4, ['#67e8f9', '#fff'], 0.25);
+        } else {
+          g.active = false;
+          continue;
+        }
+      } else {
+        g.x = nx; g.y = ny;
+      }
+
+      if (g.life <= 0) { g.active = false; continue; }
+
+      if (!isPreview) {
+        const dist = Math.hypot(g.x - posX, g.y - posY);
+        if (g.type === 'golden_bonus') {
+          if (dist < 0.55) catchGoldenBonus(g);
+          continue;
+        }
+        if (dist < PLAYER_HIT_RADIUS + (g.type === 'mega' ? 0.26 : ENEMY_GIFT_RADIUS)) {
+          g.active = false;
+          spawnParticles(g.x, g.y, 10, ['#f0abfc', '#fde047', '#fff']);
+          playerReceiveGift();
+          continue;
+        }
+        if (!g.grazed && dist < GRAZE_RADIUS) {
+          g.grazed = true;
+          grazeCount++; score += 15;
+          dashCooldown = Math.max(0, dashCooldown - 0.12);
+          sfx.playGraze();
+          spawnParticles(g.x, g.y, 3, ['#fde047', '#fff'], 0.3);
+          ui.grazeFlash.style.opacity = '0.8';
+          setTimeout(() => ui.grazeFlash.style.opacity = '0', 110);
+        }
+      }
+    }
+
+    // Update Santových dárků
+    for (let i = 0; i < MAX_PLAYER_GIFTS; i++) {
+      const p = playerGiftPool[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+
+      // Zlatý dárek (4) maže nepřátelské dárky v cestě!
+      if (p.weaponIdx === 3) {
+        for (let j = 0; j < MAX_ENEMY_GIFTS; j++) {
+          const g = enemyGiftPool[j];
+          if (g.active && g.type !== 'golden_bonus' && Math.hypot(g.x - nx, g.y - ny) < 0.55) {
+            g.active = false;
+            spawnParticles(g.x, g.y, 3, ['#fde047', '#fff'], 0.3);
+          }
+        }
+      }
+
+      let hit = false;
+      for (const elf of elves) {
+        if (elf.state !== 'waiting') continue;
+        if (Math.hypot(nx - elf.x, ny - elf.y) <= 0.56) {
+          hitElf(elf, p.power);
+          hit = true;
+          break;
+        }
+      }
+      if (hit || p.life <= 0 || isWallAt(nx, ny)) {
+        // Slavnostní hvězda (5) vybuchne splash vlnou!
+        if (p.weaponIdx === 4) {
+          sfx.playMegaBoom();
+          spawnParticles(p.x, p.y, 24, ['#ec4899', '#fde047', '#67e8f9', '#fff'], 0.35);
+          for (const elf of elves) {
+            if (elf.state === 'waiting' && Math.hypot(elf.x - p.x, elf.y - p.y) <= 1.65) {
+              hitElf(elf, p.power);
+            }
+          }
+          for (let j = 0; j < MAX_ENEMY_GIFTS; j++) {
+            const g = enemyGiftPool[j];
+            if (g.active && g.type !== 'golden_bonus' && Math.hypot(g.x - p.x, g.y - p.y) <= 1.8) {
+              g.active = false;
+            }
+          }
+        }
+        p.active = false;
+        continue;
+      }
+      p.x = nx; p.y = ny;
+    }
+
+    // Částice & plovoucí texty
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const pt = particlePool[i];
+      if (!pt.active) continue;
+      pt.life -= dt;
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt; pt.vz -= 4.2 * dt;
+      if (pt.life <= 0 || pt.z < 0) pt.active = false;
+    }
+    for (let i = 0; i < MAX_FLOATING_TEXTS; i++) {
+      const ft = floatingTextPool[i];
+      if (!ft.active) continue;
+      ft.life -= dt; ft.z += dt * 0.55;
+      if (ft.life <= 0) ft.active = false;
+    }
+  }
+
+  function update(dt) {
+    animTime += dt;
+    if (gameState === 'TITLE') {
+      setCameraAngle(baseAngle + Math.sin(animTime * 0.42) * 0.28);
+      updateElvesAndProjectiles(dt, true);
+      return;
+    }
+    if (gameState !== 'PLAYING') return;
+
+    elapsedTime += dt;
+    if (invulnTimer > 0) invulnTimer = Math.max(0, invulnTimer - dt);
+    if (hitShake > 0) hitShake = Math.max(0, hitShake - dt * 1.6);
+    if (santaHitFlashTimer > 0) santaHitFlashTimer = Math.max(0, santaHitFlashTimer - dt);
+    if (throwAnim > 0) throwAnim = Math.max(0, throwAnim - dt * 4.5);
+    if (dashCooldown > 0) dashCooldown = Math.max(0, dashCooldown - dt);
+    if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 1; }
+    for (let i = 0; i < 5; i++) if (weaponCooldowns[i] > 0) weaponCooldowns[i] = Math.max(0, weaponCooldowns[i] - dt);
+    if (santaMoodTimer > 0) { santaMoodTimer -= dt; if (santaMoodTimer <= 0) santaMood = 'normal'; }
+
+    if (holdThrow && weaponCooldowns[currentWeaponIdx] <= 0) throwGift();
+
+    santaLookDir = 0;
+    const rot = 2.4 * dt;
+    if (keys['arrowleft'] || keys['q_turn']) { rotateCamera(-rot); santaLookDir = -1; }
+    if (keys['arrowright'] || keys['e_turn']) { rotateCamera(rot); santaLookDir = 1; }
+
+    if (dashTimer > 0) {
+      dashTimer -= dt;
+      const d = 9.2 * dt;
+      if (canStand(posX + dashDirX * d, posY)) posX += dashDirX * d;
+      if (canStand(posX, posY + dashDirY * d)) posY += dashDirY * d;
+      markExplored(posX, posY);
+    } else {
+      let mx = 0, my = 0;
+      if (keys['w'] || keys['arrowup']) { mx += dirX; my += dirY; }
+      if (keys['s'] || keys['arrowdown']) { mx -= dirX; my -= dirY; }
+      if (keys['a']) { mx += dirY; my -= dirX; }
+      if (keys['d']) { mx -= dirY; my += dirX; }
+      const len = Math.hypot(mx, my);
+      if (len > 0.001) {
+        mx = (mx / len) * 3.7 * dt; my = (my / len) * 3.7 * dt;
+        if (canStand(posX + mx, posY)) posX += mx;
+        if (canStand(posX, posY + my)) posY += my;
+        walkBob += dt * 9.5;
+        markExplored(posX, posY);
+      }
+    }
+
+    updateElvesAndProjectiles(dt, false);
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 10. DDA RAYCASTER (480×270, LIMIT 48 KROKŮ, 1D Z-BUFFER OKLUZE)
+  // =========================================================================
+  const spriteList = [];
+
+  function render3D() {
+    ctx.imageSmoothingEnabled = false;
+    const halfH = INTERNAL_H / 2;
+    const lvl = LEVELS[currentLevelIdx];
+    const sxOff = hitShake > 0 ? Math.round((Math.random() - 0.5) * 14 * hitShake) : 0;
+    const syOff = hitShake > 0 ? Math.round((Math.random() - 0.5) * 10 * hitShake) : 0;
+
+    ctx.save();
+    ctx.translate(sxOff, syOff);
+
+    const cg = ctx.createLinearGradient(0, 0, 0, halfH);
+    cg.addColorStop(0, lvl.ceilTop); cg.addColorStop(1, lvl.ceilBot);
+    ctx.fillStyle = cg; ctx.fillRect(-10, -10, INTERNAL_W + 20, halfH + 10);
+
+    const fg = ctx.createLinearGradient(0, halfH, 0, INTERNAL_H);
+    fg.addColorStop(0, lvl.floorTop); fg.addColorStop(1, lvl.floorBot);
+    ctx.fillStyle = fg; ctx.fillRect(-10, halfH, INTERNAL_W + 20, halfH + 10);
+
+    for (let x = 0; x < INTERNAL_W; x += 2) {
+      const camX = (2 * x) / INTERNAL_W - 1;
+      const rdx = dirX + planeX * camX, rdy = dirY + planeY * camX;
+      let mx = Math.floor(posX), my = Math.floor(posY);
+      const ddx = rdx === 0 ? 1e30 : Math.abs(1 / rdx);
+      const ddy = rdy === 0 ? 1e30 : Math.abs(1 / rdy);
+      let stepX, stepY, sdx, sdy;
+      if (rdx < 0) { stepX = -1; sdx = (posX - mx) * ddx; } else { stepX = 1; sdx = (mx + 1 - posX) * ddx; }
+      if (rdy < 0) { stepY = -1; sdy = (posY - my) * ddy; } else { stepY = 1; sdy = (my + 1 - posY) * ddy; }
+
+      let hit = 0, side = 0, tile = 1, steps = 0;
+      while (hit === 0 && steps < MAX_DDA_STEPS) {
+        steps++;
+        if (sdx < sdy) { sdx += ddx; mx += stepX; side = 0; } else { sdy += ddy; my += stepY; side = 1; }
+        if (mx < 0 || my < 0 || mx >= MAP_SIZE || my >= MAP_SIZE) { hit = 1; tile = 1; break; }
+        if (worldMap[my][mx] > 0) { hit = 1; tile = worldMap[my][mx]; }
+      }
+      const dist = Math.max(0.05, side === 0 ? sdx - ddx : sdy - ddy);
+      zBuffer[x] = dist; if (x + 1 < INTERNAL_W) zBuffer[x + 1] = dist;
+
+      const lh = Math.floor(INTERNAL_H / dist);
+      const ds = Math.floor(-lh / 2 + halfH);
+      let wx = side === 0 ? posY + dist * rdy : posX + dist * rdx;
+      wx -= Math.floor(wx);
+      let tx = Math.floor(wx * TEX_SIZE);
+      if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tx = TEX_SIZE - tx - 1;
+      tx = Math.max(0, Math.min(TEX_SIZE - 1, tx));
+
+      const tex = (side === 1 ? wallTextures.dark[tile] : wallTextures.normal[tile]) || wallTextures.normal[1];
+      ctx.drawImage(tex, tx, 0, 1, TEX_SIZE, x, ds, 2, lh);
+
+      const fog = Math.max(0, Math.min(0.65, (dist - 2.8) / 16));
+      if (fog > 0.02) {
+        ctx.fillStyle = `rgba(10, 14, 24, ${fog.toFixed(2)})`;
+        ctx.fillRect(x, ds, 2, lh);
+      }
+    }
+
+    spriteList.length = 0;
+    for (const d of currentDecor) {
+      spriteList.push({ x: d.x, y: d.y, img: decorSprites[d.type], scale: 0.9, yOff: 0, alpha: 1, tag: '', distSq: (d.x - posX) ** 2 + (d.y - posY) ** 2 });
+    }
+    for (const elf of elves) {
+      if (elf.state === 'despawned') continue;
+      const d2 = (elf.x - posX) ** 2 + (elf.y - posY) ** 2;
+      if (elf.state === 'waiting') {
+        const isW = elf.windupTimer > 0;
+        const bob = (elf.type === 'bell_mage' ? 0.14 : 0) + Math.abs(Math.sin(animTime * (elf.type === 'juggler' ? 7 : 3.5) + elf.phase)) * 0.09;
+        const hpTag = elf.maxHp > 1 ? `${elf.maxHp - elf.hp}/${elf.maxHp}🎁` : (isW ? '!🎁' : '');
+        spriteList.push({
+          x: elf.x, y: elf.y,
+          img: isW ? elfSprites[elf.type].windup : elfSprites[elf.type].wait,
+          scale: elf.type === 'arch_elf' ? 1.15 : elf.type === 'foreman' ? 1.0 : 0.88,
+          yOff: bob, alpha: 1, tag: hpTag, distSq: d2
+        });
+      } else {
+        const t = Math.max(0, elf.celebrateTimer / 0.85);
+        spriteList.push({
+          x: elf.x, y: elf.y, img: elfSprites[elf.type].celebrate,
+          scale: 0.9 * (0.3 + 0.7 * t), yOff: Math.sin((1 - t) * Math.PI) * 0.35, alpha: t, tag: '', distSq: d2
+        });
+      }
+    }
+    for (let i = 0; i < MAX_PLAYER_GIFTS; i++) {
+      const p = playerGiftPool[i];
+      if (p.active) spriteList.push({ x: p.x, y: p.y, img: santaGiftSprites[p.weaponIdx], scale: 0.38, yOff: 0.08, alpha: 1, tag: '', distSq: (p.x - posX) ** 2 + (p.y - posY) ** 2 });
+    }
+    for (let i = 0; i < MAX_ENEMY_GIFTS; i++) {
+      const g = enemyGiftPool[i];
+      if (!g.active) continue;
+      const pulse = g.type === 'spring' ? 0.32 + Math.abs(Math.sin(animTime * 10 + g.phase)) * 0.1 : g.type === 'mega' ? 0.62 : 0.35;
+      spriteList.push({ x: g.x, y: g.y, img: enemyGiftSprites[g.type], scale: pulse, yOff: 0.06, alpha: 1, tag: '', distSq: (g.x - posX) ** 2 + (g.y - posY) ** 2 });
+    }
+    spriteList.sort((a, b) => b.distSq - a.distSq);
+
+    const det = planeX * dirY - dirX * planeY;
+    if (Math.abs(det) > 1e-6) {
+      const invDet = 1 / det;
+      for (const s of spriteList) {
+        const sx = s.x - posX, sy = s.y - posY;
+        const tx = invDet * (dirY * sx - dirX * sy);
+        const ty = invDet * (-planeY * sx + planeX * sy);
+        if (ty <= 0.15) continue;
+        const scrX = Math.floor((INTERNAL_W / 2) * (1 + tx / ty));
+        const sh = Math.abs(Math.floor((INTERNAL_H / ty) * s.scale));
+        const sw = Math.max(1, sh);
+        const dy = Math.floor(-sh / 2 + halfH - (s.yOff * INTERNAL_H) / ty);
+        const x0 = Math.max(0, Math.floor(scrX - sw / 2));
+        const x1 = Math.min(INTERNAL_W - 1, Math.floor(scrX + sw / 2));
+        if (x0 > x1) continue;
+        let vl = -1, vr = -1;
+        for (let x = x0; x <= x1; x += 2) {
+          if (ty < zBuffer[x]) { if (vl === -1) vl = x; vr = Math.min(x1, x + 1); }
+        }
+        if (vl === -1) continue;
+        const fullX0 = Math.floor(scrX - sw / 2);
+        const u0 = ((vl - fullX0) / sw) * 48;
+        const uW = ((vr - vl + 1) / sw) * 48;
+        ctx.globalAlpha = s.alpha;
+        ctx.drawImage(s.img, Math.max(0, u0), 0, Math.max(1, Math.min(48 - u0, uW)), 48, vl, dy, vr - vl + 1, sh);
+        ctx.globalAlpha = 1;
+        if (s.tag && scrX >= 0 && scrX < INTERNAL_W && ty < zBuffer[scrX]) {
+          ctx.font = 'bold 11px "Courier New", monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = '#000'; ctx.fillText(s.tag, scrX + 1, dy - 2);
+          ctx.fillStyle = '#fde047'; ctx.fillText(s.tag, scrX, dy - 3);
+        }
+      }
+      for (let i = 0; i < MAX_PARTICLES; i++) {
+        const pt = particlePool[i];
+        if (!pt.active) continue;
+        const dx = pt.x - posX, dy = pt.y - posY;
+        const tx = invDet * (dirY * dx - dirX * dy);
+        const ty = invDet * (-planeY * dx + planeX * dy);
+        if (ty <= 0.15) continue;
+        const sx = Math.floor((INTERNAL_W / 2) * (1 + tx / ty));
+        if (sx < 0 || sx >= INTERNAL_W || ty >= zBuffer[sx]) continue;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(sx - 2, Math.floor(halfH - (pt.z * INTERNAL_H) / ty) - 2, 4, 4);
+      }
+      ctx.font = 'bold 11px "Courier New", monospace'; ctx.textAlign = 'center';
+      for (let i = 0; i < MAX_FLOATING_TEXTS; i++) {
+        const ft = floatingTextPool[i];
+        if (!ft.active) continue;
+        const dx = ft.x - posX, dy = ft.y - posY;
+        const tx = invDet * (dirY * dx - dirX * dy);
+        const ty = invDet * (-planeY * dx + planeX * dy);
+        if (ty <= 0.2) continue;
+        const sx = Math.floor((INTERNAL_W / 2) * (1 + tx / ty));
+        if (sx < 0 || sx >= INTERNAL_W || ty >= zBuffer[sx]) continue;
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.fillStyle = '#000'; ctx.fillText(ft.text, sx + 1, Math.floor(halfH - (ft.z * INTERNAL_H) / ty) + 1);
+        ctx.fillStyle = ft.color; ctx.fillText(ft.text, sx, Math.floor(halfH - (ft.z * INTERNAL_H) / ty));
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    drawDashLines();
+    drawSantaHands();
+    ctx.restore();
+  }
+
+  function drawDashLines() {
+    if (dashTimer <= 0) return;
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.55)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+      const x = (i * 61 + Math.floor(animTime * 420)) % INTERNAL_W;
+      const y = (i * 33) % INTERNAL_H;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (x - 240) * 0.14, y + (y - 135) * 0.14); ctx.stroke();
+    }
+  }
+
+  function drawSantaHands() {
+    const w = SANTA_WEAPONS[currentWeaponIdx];
+    const bobX = Math.sin(walkBob) * 6, bobY = Math.abs(Math.cos(walkBob)) * 5;
+    const lift = Math.sin(throwAnim * Math.PI) * 34;
+    const cx = INTERNAL_W / 2 + bobX, cy = INTERNAL_H - 8 + bobY - lift;
+    ctx.globalAlpha = (invulnTimer > 0 && Math.floor(animTime * 16) % 2 === 0) ? 0.55 : 1;
+    if (throwAnim < 0.7) {
+      ctx.drawImage(santaGiftSprites[currentWeaponIdx], cx - 22, cy - 52, 44, 44);
+    }
+    ctx.fillStyle = '#fff'; ctx.fillRect(cx - 42, cy + 2, 26, 10); ctx.fillRect(cx + 16, cy + 2, 26, 10);
+    ctx.fillStyle = '#c81e1e'; ctx.fillRect(cx - 40, cy - 15, 22, 18); ctx.fillRect(cx + 18, cy - 15, 22, 18);
+    ctx.globalAlpha = 1;
+  }
+
+  // =========================================================================
+  // 11. MINIMAPA, PORTRÉT SANTY, KATALOG & HUD
+  // =========================================================================
+  function drawMapTo(targetCtx, size) {
+    const cell = size / MAP_SIZE;
+    targetCtx.fillStyle = '#120b08'; targetCtx.fillRect(0, 0, size, size);
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        if (worldMap[y][x] > 0) targetCtx.fillStyle = explored[y][x] ? '#9e6f40' : '#4a3525';
+        else targetCtx.fillStyle = explored[y][x] ? '#2b2017' : '#18110c';
+        targetCtx.fillRect(x * cell, y * cell, cell, cell);
+      }
+    }
+    for (const elf of elves) {
+      if (elf.state !== 'waiting') continue;
+      targetCtx.fillStyle = ELF_DEFS[elf.type].color;
+      targetCtx.beginPath();
+      targetCtx.arc(elf.x * cell, elf.y * cell, size > 120 ? 3.5 : 2.1, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+    targetCtx.fillStyle = '#fff';
+    targetCtx.beginPath();
+    targetCtx.arc(posX * cell, posY * cell, size > 120 ? 3.5 : 2.2, 0, Math.PI * 2);
+    targetCtx.fill();
+  }
+
+  function renderSantaPortrait() {
+    const g = santaCtx;
+    g.clearRect(0, 0, 32, 32);
+    g.fillStyle = santaHitFlashTimer > 0 ? '#5c1438' : '#1f120b'; g.fillRect(0, 0, 32, 32);
+    g.fillStyle = '#dc2626'; g.fillRect(6, 3, 20, 6); g.fillRect(10, 1, 12, 3);
+    g.fillStyle = '#fff'; g.fillRect(5, 8, 22, 3);
+    g.fillStyle = santaHitFlashTimer > 0 ? '#fca5a5' : '#f8c8a2'; g.fillRect(7, 11, 18, 12);
+    g.fillStyle = '#f5f5f5'; g.fillRect(6, 19, 20, 10);
+    g.fillStyle = '#1c120d';
+    if (santaMood === 'happy' || santaMood === 'gold' || santaHitFlashTimer > 0) {
+      g.fillRect(10, 15, 3, 1); g.fillRect(19, 15, 3, 1);
+    } else {
+      g.fillRect(10 + santaLookDir, 14, 2, 3); g.fillRect(20 + santaLookDir, 14, 2, 3);
+    }
+    g.fillStyle = '#e06060'; g.fillRect(14, 16, 4, 3);
+    g.fillStyle = '#7a1f1f'; g.fillRect(12, 20, santaMood === 'happy' ? 10 : 8, 2);
+    if (receivedGifts >= 4) { g.fillStyle = '#a21caf'; g.fillRect(2, 22, 28, 9); }
+  }
+
+  function updateHUD() {
+    ui.hudDelivered.textContent = `${deliveredCount}/${totalElves}`;
+    ui.hudScore.textContent = score;
+    ui.hudGraze.textContent = grazeCount;
+    ui.hudCombo.textContent = `x${combo}`;
+    ui.hudRoomLine.textContent = `${currentLevelIdx + 1}. patro · ${LEVELS[currentLevelIdx].name} · ${findRoomName(posX, posY)}`;
+    ui.hudReceivedLbl.textContent = `PŘIJATÉ (${receivedGifts}/5):`;
+    for (let i = 0; i < 5; i++) ui.slots[i].classList.toggle('filled', i < receivedGifts);
+    ui.receivedWrap.classList.toggle('dangerPulse', receivedGifts >= 4);
+    ui.dashFill.style.width = `${Math.round((1 - Math.min(1, dashCooldown)) * 100)}%`;
+    for (let i = 0; i < 5; i++) {
+      const pct = SANTA_WEAPONS[i].cd > 0 ? Math.min(100, (weaponCooldowns[i] / SANTA_WEAPONS[i].cd) * 100) : 0;
+      ui.wCds[i].style.height = `${pct}%`;
+    }
+  }
+
+  // Katalog
+  function renderCatalog(tab) {
+    ui.catalogGrid.innerHTML = '';
+    ui.catTabs.forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+
+    let items = [];
+    if (tab === 'elves') {
+      items = Object.values(ELF_DEFS).map(e => ({ sprite: elfSprites[e.id].wait, name: e.name, badge: e.badge, desc: e.desc }));
+    } else if (tab === 'enemyGifts') {
+      items = Object.values(ENEMY_GIFT_DEFS).map(g => ({ sprite: enemyGiftSprites[g.id], name: g.name, badge: g.badge, desc: g.desc }));
+    } else {
+      items = SANTA_WEAPONS.map((w, i) => ({ sprite: santaGiftSprites[i], name: `${i + 1}: ${w.name}`, badge: `CD ${w.cd.toFixed(1)} s · síla ${w.power}`, desc: w.desc }));
+    }
+    items.forEach(it => {
+      const card = document.createElement('div');
+      card.className = 'catItem';
+      const cv = makeCanvas(48, 48);
+      cv.getContext('2d').drawImage(it.sprite, 0, 0);
+      card.appendChild(cv);
+      const info = document.createElement('div');
+      info.innerHTML = `<div class="catName">${it.name}</div><div class="catBadge">${it.badge}</div><div class="catDesc">${it.desc}</div>`;
+      card.appendChild(info);
+      ui.catalogGrid.appendChild(card);
+    });
+  }
+
+  function openCatalog() {
+    if (gameState === 'CATALOG') return;
+    prevStateBeforeCatalog = gameState;
+    gameState = 'CATALOG';
+    if (document.pointerLockElement === gameCanvas) try { document.exitPointerLock(); } catch (e) {}
+    renderCatalog('elves');
+    ui.catalogOverlay.classList.remove('hidden');
+  }
+
+  function closeCatalog() {
+    ui.catalogOverlay.classList.add('hidden');
+    gameState = prevStateBeforeCatalog;
+  }
+
+  function togglePause() {
+    if (gameState === 'PLAYING') {
+      gameState = 'PAUSED';
+      if (document.pointerLockElement === gameCanvas) try { document.exitPointerLock(); } catch (e) {}
+      ui.pauseOverlay.classList.remove('hidden');
+    } else if (gameState === 'PAUSED') {
+      gameState = 'PLAYING';
+      ui.pauseOverlay.classList.add('hidden');
+    }
+  }
+
+  // =========================================================================
+  // 12. OVLÁDÁNÍ A EVENT LISTENERY
+  // =========================================================================
+  ui.diffBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      currentDifficulty = btn.dataset.diff;
+      ui.topDiffBadge.textContent = getDiff().label;
+      ui.diffBtns.forEach(b => b.classList.toggle('active', b.dataset.diff === currentDifficulty));
+    });
+  });
+
+  ui.wSlots.forEach(el => {
+    el.addEventListener('click', () => selectWeapon(Number(el.dataset.w)));
+  });
+
+  window.addEventListener('wheel', (e) => {
+    if (gameState === 'PLAYING') selectWeapon(currentWeaponIdx + (e.deltaY > 0 ? 1 : -1));
+  }, { passive: true });
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
+    keys[k] = true;
+
+    if (k === 'v') { sfx.toggle(); return; }
+    if (k === 'm') { showBigMap = !showBigMap; ui.bigMapWrap.classList.toggle('show', showBigMap); return; }
+    if (k === 'c' || k === 'tab') {
+      if (gameState === 'CATALOG') closeCatalog(); else openCatalog();
+      return;
+    }
+    if (k === 'p' || k === 'escape') {
+      if (gameState === 'CATALOG') closeCatalog();
+      else if (gameState === 'PLAYING' || gameState === 'PAUSED') togglePause();
+      return;
+    }
+    if (gameState !== 'PLAYING') return;
+    if (k >= '1' && k <= '5') selectWeapon(Number(k) - 1);
+    if (k === 'q') selectWeapon(currentWeaponIdx - 1);
+    if (k === 'e') selectWeapon(currentWeaponIdx + 1);
+    if (k === 'shift') { sfx.init(); tryDash(); }
+    if (k === ' ') { sfx.init(); holdThrow = true; throwGift(); }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = false;
+    if (k === ' ') holdThrow = false;
+  });
+
+  gameCanvas.addEventListener('mousedown', (e) => {
+    sfx.init();
+    if (gameState !== 'PLAYING') return;
+    if (e.button === 0) { holdThrow = true; throwGift(); }
+    dragging = true; lastMouseX = e.clientX;
+    try {
+      if (document.pointerLockElement !== gameCanvas && gameCanvas.requestPointerLock) {
+        const p = gameCanvas.requestPointerLock();
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (err) {}
+  });
+  window.addEventListener('mouseup', () => { dragging = false; holdThrow = false; });
+  window.addEventListener('mousemove', (e) => {
+    if (gameState !== 'PLAYING') return;
+    if (document.pointerLockElement === gameCanvas) rotateCamera(e.movementX * 0.0028);
+    else if (dragging) { rotateCamera((e.clientX - lastMouseX) * 0.005); lastMouseX = e.clientX; }
+  });
+
+  ui.miniWrap.addEventListener('click', () => { showBigMap = !showBigMap; ui.bigMapWrap.classList.toggle('show', showBigMap); });
+  ui.muteBtn.addEventListener('click', () => sfx.toggle());
+  ui.pauseBtn.addEventListener('click', togglePause);
+  ui.catalogBtn.addEventListener('click', openCatalog);
+  ui.openCatalogTitleBtn.addEventListener('click', openCatalog);
+  ui.openCatalogPauseBtn.addEventListener('click', openCatalog);
+  ui.closeCatalogBtn.addEventListener('click', closeCatalog);
+  ui.catTabs.forEach(t => t.addEventListener('click', () => renderCatalog(t.dataset.tab)));
+
+  ui.playBtn.addEventListener('click', () => { sfx.init(); loadLevel(0, false); gameState = 'PLAYING'; ui.titleOverlay.classList.add('hidden'); });
+  ui.resumeBtn.addEventListener('click', togglePause);
+  ui.pauseRestartBtn.addEventListener('click', () => { ui.pauseOverlay.classList.add('hidden'); loadLevel(currentLevelIdx, true); gameState = 'PLAYING'; });
+  ui.nextLevelBtn.addEventListener('click', () => { sfx.init(); loadLevel(currentLevelIdx + 1, true); gameState = 'PLAYING'; ui.levelOverlay.classList.add('hidden'); });
+  ui.retryLevelBtn.addEventListener('click', () => { sfx.init(); ui.gameoverOverlay.classList.add('hidden'); loadLevel(currentLevelIdx, true); gameState = 'PLAYING'; });
+  ui.newGameBtn.addEventListener('click', () => { sfx.init(); ui.gameoverOverlay.classList.add('hidden'); loadLevel(0, false); gameState = 'PLAYING'; });
+  ui.playAgainBtn.addEventListener('click', () => { sfx.init(); ui.victoryOverlay.classList.add('hidden'); loadLevel(0, false); gameState = 'PLAYING'; });
+
+  document.querySelectorAll('.tBtn[data-key]').forEach(b => {
+    const k = b.dataset.key;
+    b.addEventListener('touchstart', e => { e.preventDefault(); sfx.init(); keys[k] = true; });
+    b.addEventListener('touchend', e => { e.preventDefault(); keys[k] = false; });
+  });
+  ui.touchThrowBtn.addEventListener('touchstart', e => { e.preventDefault(); sfx.init(); holdThrow = true; throwGift(); });
+  ui.touchThrowBtn.addEventListener('touchend', e => { e.preventDefault(); holdThrow = false; });
+  ui.touchDashBtn.addEventListener('touchstart', e => { e.preventDefault(); sfx.init(); tryDash(); });
+
+  // =========================================================================
+  // 13. HLAVNÍ SMYČKA (60 FPS S OKAMŽITÝM ŽIVÝM NÁHLEDEM)
+  // =========================================================================
+  let lastTime = performance.now();
+  function gameLoop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    update(dt);
+    render3D();
+    drawMapTo(miniCtx, 80);
+    if (showBigMap) drawMapTo(bigMapCtx, 240);
+    renderSantaPortrait();
+    requestAnimationFrame(gameLoop);
+  }
+
+  loadLevel(0, false);
+  render3D();
+  drawMapTo(miniCtx, 80);
+  renderSantaPortrait();
+  requestAnimationFrame(gameLoop);
+})();
+</script>
+</body>
+</html>
